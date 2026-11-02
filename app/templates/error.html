@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="panel error-panel">
+    <p class="eyebrow">Ошибка {{ status_code }}</p>
+    <h1>Что-то пошло не так</h1>
+    <p>{{ message }}</p>
+    <a class="button" href="/">Вернуться на главную</a>
+</section>
+{% endblock %}
