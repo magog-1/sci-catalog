@@ -1,0 +1,70 @@
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+
+class AppSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="APP_", env_file=".env", extra="ignore"
+    )
+
+    name: str = "Система каталогизации данных научной организации"
+    host: str = "0.0.0.0"
+    port: int = Field(default=8000, ge=1, le=65535)
+    log_level: str = "INFO"
+    dependency_wait_attempts: int = Field(default=30, ge=1)
+    dependency_wait_delay_seconds: float = Field(default=2, gt=0)
+
+
+class DatabaseSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="POSTGRES_", env_file=".env", extra="ignore"
+    )
+
+    host: str = "localhost"
+    port: int = Field(default=5432, ge=1, le=65535)
+    name: str = Field(default="sci_catalog", validation_alias="POSTGRES_DB")
+    user: str = "sci_catalog"
+    password: str = Field(repr=False)
+    connect_timeout_seconds: int = Field(default=2, ge=1, le=10)
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        return URL.create(
+            "postgresql+psycopg",
+            username=self.user,
+            password=self.password,
+            host=self.host,
+            port=self.port,
+            database=self.name,
+        ).render_as_string(hide_password=False)
+
+
+class ElasticsearchSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="ELASTICSEARCH_", env_file=".env", extra="ignore"
+    )
+
+    scheme: str = "http"
+    host: str = "localhost"
+    port: int = Field(default=9200, ge=1, le=65535)
+    request_timeout_seconds: float = Field(default=2, gt=0, le=10)
+
+    @property
+    def url(self) -> str:
+        return f"{self.scheme}://{self.host}:{self.port}"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app: AppSettings = Field(default_factory=AppSettings)
+    database: DatabaseSettings = Field(default_factory=DatabaseSettings)
+    elasticsearch: ElasticsearchSettings = Field(default_factory=ElasticsearchSettings)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

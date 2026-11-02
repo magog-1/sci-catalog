@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+    <p class="eyebrow">Каркас проекта</p>
+    <h1>Система каталогизации данных научной организации</h1>
+    <p class="lead">Веб-каталог для инвентаризации научных данных и поддержки Data Governance.</p>
+    <a class="button" href="#project-info">Краткая информация о проекте</a>
+</section>
+
+<section id="project-info" class="panel">
+    <h2>Текущее состояние</h2>
+    <p>Сейчас реализован только воспроизводимо запускаемый каркас: FastAPI, PostgreSQL, Elasticsearch, миграции Alembic и проверки состояния.</p>
+    <p>Каталог, пользователи, импорт, поиск, метрики и резервное копирование будут добавлены на следующих этапах.</p>
+    <ul class="status-links">
+        <li><a href="/health/live">Проверка работоспособности процесса</a></li>
+        <li><a href="/health/ready">Проверка готовности зависимостей</a></li>
+    </ul>
+    <p class="muted">Полные команды запуска и проверки находятся в <code>README.md</code>.</p>
+</section>
+{% endblock %}
