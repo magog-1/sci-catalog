@@ -14,6 +14,9 @@ class AppSettings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = Field(default=8000, ge=1, le=65535)
     log_level: str = "INFO"
+    session_secret_key: str = Field(repr=False, min_length=32)
+    session_secure_cookie: bool = False
+    session_max_age_seconds: int = Field(default=28800, ge=300)
     dependency_wait_attempts: int = Field(default=30, ge=1)
     dependency_wait_delay_seconds: float = Field(default=2, gt=0)
 

@@ -2,14 +2,15 @@ import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import AppSettings
 from app.logging_config import configure_logging
-from app.routes import health, pages
-from app.routes.pages import templates
+from app.routes import audit, auth, health, pages, users
+from app.ui import render_template
 
 logger = logging.getLogger(__name__)
 application_directory = Path(__file__).resolve().parent
@@ -23,34 +24,49 @@ def create_app() -> FastAPI:
     settings = AppSettings()
     configure_logging(settings.log_level)
     application = FastAPI(title=settings.name)
+    application.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.session_secret_key,
+        session_cookie="sci_catalog_session",
+        max_age=settings.session_max_age_seconds,
+        same_site="lax",
+        https_only=settings.session_secure_cookie,
+    )
     application.mount(
         "/static",
         StaticFiles(directory=application_directory / "static"),
         name="static",
     )
+    application.include_router(auth.router)
     application.include_router(pages.router)
+    application.include_router(users.router)
+    application.include_router(audit.router)
     application.include_router(health.router)
 
     @application.exception_handler(StarletteHTTPException)
     async def handle_http_exception(
         request: Request, exc: StarletteHTTPException
     ) -> Response:
+        if exc.status_code == status.HTTP_401_UNAUTHORIZED:
+            return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
         if not wants_html(request):
             return JSONResponse(
                 status_code=exc.status_code,
                 content={"detail": exc.detail},
                 headers=exc.headers,
             )
-        return templates.TemplateResponse(
-            request=request,
-            name="error.html",
-            context={
+        messages = {
+            status.HTTP_403_FORBIDDEN: "У вас недостаточно прав для этого действия.",
+            status.HTTP_404_NOT_FOUND: "Запрошенная страница не найдена.",
+        }
+        return render_template(
+            request,
+            "error.html",
+            {
                 "page_title": "Ошибка",
                 "status_code": exc.status_code,
-                "message": (
-                    "Запрошенная страница не найдена."
-                    if exc.status_code == status.HTTP_404_NOT_FOUND
-                    else "Запрос не может быть обработан."
+                "message": messages.get(
+                    exc.status_code, "Запрос не может быть обработан."
                 ),
             },
             status_code=exc.status_code,
@@ -64,10 +80,10 @@ def create_app() -> FastAPI:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content={"detail": "Внутренняя ошибка приложения."},
             )
-        return templates.TemplateResponse(
-            request=request,
-            name="error.html",
-            context={
+        return render_template(
+            request,
+            "error.html",
+            {
                 "page_title": "Ошибка",
                 "status_code": status.HTTP_500_INTERNAL_SERVER_ERROR,
                 "message": "Произошла внутренняя ошибка. Попробуйте позже.",

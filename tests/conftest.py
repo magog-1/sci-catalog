@@ -1,13 +1,94 @@
+import os
+import uuid
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.main import app
+from alembic import command
+from alembic.config import Config
+
+os.environ.setdefault(
+    "APP_SESSION_SECRET_KEY", "test-only-session-secret-key-with-32-characters"
+)
+
+from app.config import DatabaseSettings, get_settings  # noqa: E402
+from app.database import get_db  # noqa: E402
+from app.main import create_app  # noqa: E402
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def database_url(database_name: str) -> str:
+    settings = DatabaseSettings()
+    return settings.model_copy(update={"name": database_name}).sqlalchemy_url
+
+
+@pytest.fixture(scope="session")
+def session_factory() -> Iterator[sessionmaker[Session]]:
+    test_database_name = f"sci_catalog_test_{uuid.uuid4().hex}"
+    admin_engine = create_engine(
+        database_url("postgres"), isolation_level="AUTOCOMMIT"
+    )
+    with admin_engine.connect() as connection:
+        connection.execute(text(f'CREATE DATABASE "{test_database_name}"'))
+
+    original_database_name = os.environ.get("POSTGRES_DB")
+    os.environ["POSTGRES_DB"] = test_database_name
+    get_settings.cache_clear()
+    alembic_config = Config(str(PROJECT_ROOT / "alembic.ini"))
+    alembic_config.set_main_option("script_location", str(PROJECT_ROOT / "alembic"))
+    command.upgrade(alembic_config, "head")
+
+    test_engine = create_engine(database_url(test_database_name), pool_pre_ping=True)
+    factory = sessionmaker(bind=test_engine, expire_on_commit=False)
+    try:
+        yield factory
+    finally:
+        test_engine.dispose()
+        with admin_engine.connect() as connection:
+            connection.execute(
+                text(f'DROP DATABASE IF EXISTS "{test_database_name}" WITH (FORCE)')
+            )
+        admin_engine.dispose()
+        if original_database_name is None:
+            os.environ.pop("POSTGRES_DB", None)
+        else:
+            os.environ["POSTGRES_DB"] = original_database_name
+        get_settings.cache_clear()
+
+
+@pytest.fixture(scope="session")
+def application(session_factory: sessionmaker[Session]) -> Iterator[FastAPI]:
+    app = create_app()
+
+    def override_db() -> Iterator[Session]:
+        with session_factory() as session:
+            yield session
+
+    app.state.db_override = override_db
+    app.dependency_overrides[get_db] = override_db
+    with TestClient(app, raise_server_exceptions=False) as test_client:
+        app.state.test_client = test_client
+        yield app
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+def client(
+    application: FastAPI, session_factory: sessionmaker[Session]
+) -> Iterator[TestClient]:
+    test_client: TestClient = application.state.test_client
+    test_client.cookies.clear()
+    with session_factory() as session:
+        session.execute(
+            text("TRUNCATE TABLE audit_logs, users RESTART IDENTITY CASCADE")
+        )
+        session.commit()
+    yield test_client
+    test_client.cookies.clear()
+    application.dependency_overrides.clear()
+    application.dependency_overrides[get_db] = application.state.db_override
