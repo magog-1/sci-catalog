@@ -1,11 +1,11 @@
 from collections.abc import Iterator
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.database import get_db
 from app.elasticsearch_client import get_elasticsearch
-from app.main import app
 
 
 class AvailableSession:
@@ -33,12 +33,16 @@ def test_liveness(client: TestClient) -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_readiness_when_both_dependencies_are_available(client: TestClient) -> None:
+def test_readiness_when_both_dependencies_are_available(
+    application: FastAPI, client: TestClient
+) -> None:
     def override_db() -> Iterator[AvailableSession]:
         yield AvailableSession()
 
-    app.dependency_overrides[get_db] = override_db
-    app.dependency_overrides[get_elasticsearch] = lambda: FakeElasticsearch(True)
+    application.dependency_overrides[get_db] = override_db
+    application.dependency_overrides[get_elasticsearch] = lambda: FakeElasticsearch(
+        True
+    )
 
     response = client.get("/health/ready")
 
@@ -54,6 +58,7 @@ def test_readiness_when_both_dependencies_are_available(client: TestClient) -> N
     [(False, True), (True, False)],
 )
 def test_readiness_when_a_dependency_is_unavailable(
+    application: FastAPI,
     client: TestClient,
     postgresql_available: bool,
     elasticsearch_available: bool,
@@ -62,8 +67,8 @@ def test_readiness_when_a_dependency_is_unavailable(
         session_class = AvailableSession if postgresql_available else UnavailableSession
         yield session_class()
 
-    app.dependency_overrides[get_db] = override_db
-    app.dependency_overrides[get_elasticsearch] = lambda: FakeElasticsearch(
+    application.dependency_overrides[get_db] = override_db
+    application.dependency_overrides[get_elasticsearch] = lambda: FakeElasticsearch(
         elasticsearch_available
     )
 

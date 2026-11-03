@@ -8,6 +8,27 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    env:
+      APP_SESSION_SECRET_KEY: ci-only-session-secret-key-with-32-characters
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: sci_catalog
+      POSTGRES_USER: sci_catalog
+      POSTGRES_PASSWORD: ci_only_database_password
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: sci_catalog
+          POSTGRES_USER: sci_catalog
+          POSTGRES_PASSWORD: ci_only_database_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sci_catalog -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -22,6 +43,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
       - name: Run Ruff
-        run: ruff check app tests
-      - name: Run unit tests
+        run: ruff check app tests scripts
+      - name: Run tests
         run: pytest
