@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div><h1>Аудит</h1><p>Журнал событий аутентификации и администрирования. Только чтение.</p></div>
+</div>
+<section class="panel">
+    <form method="get" action="/admin/audit" class="filters">
+        <div class="field">
+            <label for="user_id">Пользователь</label>
+            <select id="user_id" name="user_id">
+                <option value="">Все пользователи</option>
+                {% for user in users %}<option value="{{ user.id }}" {% if filters.user_id == user.id|string %}selected{% endif %}>{{ user.full_name }} ({{ user.username }})</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="action">Действие</label>
+            <select id="action" name="action">
+                <option value="">Все действия</option>
+                {% for action in actions %}<option value="{{ action }}" {% if filters.action == action %}selected{% endif %}>{{ action_labels.get(action, action) }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field"><label for="date_from">С даты</label><input id="date_from" type="date" name="date_from" value="{{ filters.date_from }}"></div>
+        <div class="field"><label for="date_to">По дату</label><input id="date_to" type="date" name="date_to" value="{{ filters.date_to }}"></div>
+        <div class="form-actions"><button class="button" type="submit">Применить</button><a class="button button-secondary" href="/admin/audit">Сбросить</a></div>
+    </form>
+</section>
+<section class="panel">
+    <p class="muted">Найдено событий: {{ total }}</p>
+    {% if entries %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Дата и время</th><th>Пользователь</th><th>Действие</th><th>Сущность</th><th>Идентификатор</th><th>Детали</th></tr></thead>
+            <tbody>
+            {% for entry in entries %}
+                <tr>
+                    <td>{{ entry.created_at | datetime }}</td>
+                    <td>{{ entry.user.full_name if entry.user else "Система / неизвестный пользователь" }}</td>
+                    <td>{{ action_labels.get(entry.action, entry.action) }}</td>
+                    <td>{{ entry.entity_type }}</td>
+                    <td class="breakable">{{ entry.entity_id or "—" }}</td>
+                    <td><code class="audit-details">{{ entry.details | tojson }}</code></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">События по выбранным условиям не найдены.</p>
+    {% endif %}
+    {% if total_pages > 1 %}
+    <nav class="pagination" aria-label="Страницы аудита">
+        {% if page > 1 %}<a class="button button-secondary" href="{{ request.url.include_query_params(page=page-1) }}">Назад</a>{% endif %}
+        <span>Страница {{ page }} из {{ total_pages }}</span>
+        {% if page < total_pages %}<a class="button button-secondary" href="{{ request.url.include_query_params(page=page+1) }}">Вперёд</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}

@@ -3,18 +3,57 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}{{ page_title }} · Sci Catalog{% endblock %}</title>
+    <title>{% block title %}{{ page_title }} · SciCatalog{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
+    <script defer src="{{ url_for('static', path='/app.js') }}"></script>
 </head>
-<body>
-    <header class="site-header">
-        <a class="brand" href="/">Sci Catalog</a>
-    </header>
-    <main class="container">
-        {% block content %}{% endblock %}
-    </main>
-    <footer class="site-footer">
-        Курсовой проект · Маев Максим Алексеевич, группа ИД23-2
-    </footer>
+<body class="{% if not current_user %}public-page{% endif %}">
+<a class="skip-link" href="#content">Перейти к содержимому</a>
+{% if current_user %}
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="/">
+            <span class="brand-mark" aria-hidden="true">SC</span>
+            <span><strong>SciCatalog</strong><small>Каталог данных</small></span>
+        </a>
+        <nav aria-label="Основная навигация">
+            <a href="/" {% if page_title == "Обзор" %}aria-current="page"{% endif %}>Обзор</a>
+            <a href="/account" {% if page_title == "Учётная запись" %}aria-current="page"{% endif %}>Учётная запись</a>
+            {% if current_user.role.value == "admin" %}
+            <a href="/admin/users" {% if page_title in ["Пользователи", "Создание пользователя", "Редактирование пользователя"] %}aria-current="page"{% endif %}>Пользователи</a>
+            {% endif %}
+            {% if current_user.role.value in ["admin", "auditor"] %}
+            <a href="/admin/audit" {% if page_title == "Аудит" %}aria-current="page"{% endif %}>Аудит</a>
+            {% endif %}
+            <a href="/about" {% if page_title == "Об авторе" %}aria-current="page"{% endif %}>Об авторе</a>
+        </nav>
+    </aside>
+    <div class="workspace">
+        <header class="topbar">
+            <button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false">Меню</button>
+            <div class="section-title">{{ page_title }}</div>
+            <div class="user-summary">
+                <span class="user-name">{{ current_user.full_name }}</span>
+                <span class="badge">{{ role_labels[current_user.role] }}</span>
+            </div>
+            <form method="post" action="/logout" class="logout-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="button button-secondary" type="submit">Выйти</button>
+            </form>
+        </header>
+        <main class="content" id="content">
+            {% for flash in flash_messages %}
+            <div class="flash flash-{{ flash.category }}" role="status">{{ flash.message }}</div>
+            {% endfor %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% else %}
+<main class="public-content" id="content">
+    {% block public_content %}{% endblock %}
+</main>
+{% endif %}
+<footer class="site-footer">Курсовой проект · Маев Максим Алексеевич, группа ИД23-2</footer>
 </body>
 </html>

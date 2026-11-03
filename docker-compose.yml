@@ -5,6 +5,7 @@ services:
       - .env
     environment:
       APP_HOST: 0.0.0.0
+      APP_SESSION_SECRET_KEY: ${APP_SESSION_SECRET_KEY:-}
       POSTGRES_HOST: db
       ELASTICSEARCH_HOST: es
     ports:

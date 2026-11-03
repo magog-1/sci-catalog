@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div><h1>Учётная запись</h1><p>Актуальные сведения из базы данных.</p></div>
+</div>
+<section class="panel">
+    <dl class="details-list">
+        <div><dt>ФИО</dt><dd>{{ current_user.full_name }}</dd></div>
+        <div><dt>Имя пользователя</dt><dd>{{ current_user.username }}</dd></div>
+        <div><dt>Роль</dt><dd>{{ role_labels[current_user.role] }}</dd></div>
+        <div><dt>Статус</dt><dd>Активна</dd></div>
+        <div><dt>Последний вход</dt><dd>{{ current_user.last_login_at | datetime }}</dd></div>
+        <div><dt>Учётная запись создана</dt><dd>{{ current_user.created_at | datetime }}</dd></div>
+    </dl>
+</section>
+{% endblock %}

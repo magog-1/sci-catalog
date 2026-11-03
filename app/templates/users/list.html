@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div><h1>Пользователи</h1><p>Учётные записи, роли и доступ к системе.</p></div>
+    <a class="button" href="/admin/users/new">Создать пользователя</a>
+</div>
+<section class="panel">
+    {% if users %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>ФИО</th><th>Логин</th><th>Роль</th><th>Статус</th><th>Последний вход</th><th>Действие</th></tr></thead>
+            <tbody>
+            {% for user in users %}
+                <tr>
+                    <td>{{ user.full_name }}</td>
+                    <td>{{ user.username }}</td>
+                    <td><span class="badge">{{ role_labels[user.role] }}</span></td>
+                    <td>{{ "Активен" if user.is_active else "Деактивирован" }}</td>
+                    <td>{{ user.last_login_at | datetime }}</td>
+                    <td><a href="/admin/users/{{ user.id }}/edit">Редактировать</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">Пользователи не найдены.</p>
+    {% endif %}
+</section>
+{% endblock %}

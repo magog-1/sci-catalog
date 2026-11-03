@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block public_content %}
+<section class="login-card">
+    <a class="brand login-brand" href="/login">
+        <span class="brand-mark" aria-hidden="true">SC</span>
+        <span><strong>SciCatalog</strong><small>Каталог данных</small></span>
+    </a>
+    <h1>Вход в систему</h1>
+    <p class="muted">Система каталогизации данных научной организации</p>
+    {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="/login" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+            <label for="username">Имя пользователя</label>
+            <input id="username" name="username" type="text" value="{{ username or '' }}" maxlength="80" autocomplete="username" required autofocus>
+        </div>
+        <div class="field">
+            <label for="password">Пароль</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="button" type="submit">Войти</button>
+    </form>
+</section>
+{% endblock %}

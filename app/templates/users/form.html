@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>{{ "Редактирование пользователя" if edited_user else "Создание пользователя" }}</h1>
+        <p>{{ edited_user.username if edited_user else "Новая учётная запись получит выбранную роль." }}</p>
+    </div>
+</div>
+<section class="panel">
+    {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ '/admin/users/' ~ edited_user.id ~ '/edit' if edited_user else '/admin/users/new' }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if not edited_user %}
+        <div class="field">
+            <label for="username">Имя пользователя *</label>
+            <input id="username" name="username" type="text" value="{{ form.get('username', '') }}" minlength="1" maxlength="80" autocomplete="off" required>
+        </div>
+        {% endif %}
+        <div class="field">
+            <label for="full_name">ФИО *</label>
+            <input id="full_name" name="full_name" type="text" value="{{ form.get('full_name', edited_user.full_name if edited_user else '') }}" minlength="1" maxlength="200" autocomplete="name" required>
+        </div>
+        <div class="field">
+            {% set selected_role = form.get('role', edited_user.role.value if edited_user else 'owner') %}
+            <label for="role">Роль *</label>
+            <select id="role" name="role" required>
+                {% for value, label in role_labels.items() %}
+                <option value="{{ value.value }}" {% if selected_role == value.value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if not edited_user %}
+        <div class="field">
+            <label for="password">Пароль *</label>
+            <input id="password" name="password" type="password" minlength="12" autocomplete="new-password" required>
+            <small>Не менее 12 символов. Пароль нигде не отображается после сохранения.</small>
+        </div>
+        {% endif %}
+        <div class="form-actions">
+            <button class="button" type="submit">Сохранить</button>
+            <a class="button button-secondary" href="/admin/users">Отмена</a>
+        </div>
+    </form>
+</section>
+{% if edited_user %}
+<section class="panel">
+    <h2>Статус и пароль</h2>
+    <p>Текущий статус: <strong>{{ "активен" if edited_user.is_active else "деактивирован" }}</strong>.</p>
+    <div class="form-actions">
+        <form method="post" action="/admin/users/{{ edited_user.id }}/status" {% if edited_user.is_active %}data-confirm="Деактивировать пользователя? Его активная сессия потеряет доступ."{% endif %}>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="is_active" value="{{ 'false' if edited_user.is_active else 'true' }}">
+            <button class="button {{ 'button-danger' if edited_user.is_active else '' }}" type="submit">{{ "Деактивировать" if edited_user.is_active else "Активировать" }}</button>
+        </form>
+        <a class="button button-secondary" href="/admin/users/{{ edited_user.id }}/password">Сбросить пароль</a>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

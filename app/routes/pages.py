@@ -1,19 +1,33 @@
-from pathlib import Path
-
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+
+from app.dependencies import CurrentUserDep, SessionDep
+from app.models.user import UserRole
+from app.services.audit import list_recent_audit_entries
+from app.ui import render_template
 
 router = APIRouter(tags=["pages"])
-templates = Jinja2Templates(
-    directory=Path(__file__).resolve().parent.parent / "templates"
-)
 
 
 @router.get("/", response_class=HTMLResponse)
-def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={"page_title": "Главная"},
+def index(request: Request, session: SessionDep, user: CurrentUserDep) -> HTMLResponse:
+    recent_entries = (
+        list_recent_audit_entries(session)
+        if user.role in {UserRole.ADMIN, UserRole.AUDITOR}
+        else []
     )
+    return render_template(
+        request,
+        "index.html",
+        {"page_title": "Обзор", "recent_entries": recent_entries},
+    )
+
+
+@router.get("/account", response_class=HTMLResponse)
+def account(request: Request, user: CurrentUserDep) -> HTMLResponse:
+    return render_template(request, "account.html", {"page_title": "Учётная запись"})
+
+
+@router.get("/about", response_class=HTMLResponse)
+def about(request: Request, user: CurrentUserDep) -> HTMLResponse:
+    return render_template(request, "about.html", {"page_title": "Об авторе"})
