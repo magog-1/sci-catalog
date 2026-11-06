@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Каталог</h1>
+        <p>Объекты научных данных и их файлы. Найдено: {{ total }}.</p>
+    </div>
+    {% if can_create_objects(current_user) %}<a class="button" href="/objects/new">Создать объект</a>{% endif %}
+</div>
+<nav class="tabs" aria-label="Статус объектов">
+    <a href="/objects?object_status=active" {% if selected_status.value == "active" %}aria-current="page"{% endif %}>Активные</a>
+    <a href="/objects?object_status=archived" {% if selected_status.value == "archived" %}aria-current="page"{% endif %}>Архивные</a>
+</nav>
+<section class="panel">
+    {% if objects %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Название</th><th>Тип</th><th>Отдел</th><th>Категория</th><th>Владелец</th><th>Размер</th><th>Статус</th><th>Изменён</th></tr></thead>
+            <tbody>
+            {% for object in objects %}
+                <tr>
+                    <td class="object-title"><a href="/objects/{{ object.id }}">{{ object.title }}</a><small>{{ source_type_labels[object.source_type] }}</small></td>
+                    <td>{{ object_type_labels[object.object_type] }}</td>
+                    <td>{{ object.department.name }}</td>
+                    <td>{{ object.category.name }}</td>
+                    <td>{{ object.owner.full_name }}</td>
+                    <td>{{ object.size_bytes | filesize }}</td>
+                    <td><span class="badge">{{ object_status_labels[object.status] }}</span></td>
+                    <td>{{ object.updated_at | date }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>{% if selected_status.value == "active" %}В каталоге пока нет активных объектов.{% else %}Архивных объектов нет.{% endif %}</p>
+        {% if selected_status.value == "active" and can_create_objects(current_user) %}<a class="button" href="/objects/new">Создать первый объект</a>{% endif %}
+    </div>
+    {% endif %}
+    {% if total_pages > 1 %}
+    <nav class="pagination" aria-label="Страницы каталога">
+        {% if page > 1 %}<a class="button button-secondary" href="{{ request.url.include_query_params(page=page-1) }}">Назад</a>{% endif %}
+        <span>Страница {{ page }} из {{ total_pages }}</span>
+        {% if page < total_pages %}<a class="button button-secondary" href="{{ request.url.include_query_params(page=page+1) }}">Вперёд</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}

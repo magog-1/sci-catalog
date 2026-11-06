@@ -15,10 +15,14 @@ from alembic.config import Config
 os.environ.setdefault(
     "APP_SESSION_SECRET_KEY", "test-only-session-secret-key-with-32-characters"
 )
+os.environ.setdefault(
+    "DATA_ENCRYPTION_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+)
 
 from app.config import DatabaseSettings, get_settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.services.storage import FileStorage, get_file_storage  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -78,14 +82,31 @@ def application(session_factory: sessionmaker[Session]) -> Iterator[FastAPI]:
 
 
 @pytest.fixture
+def file_storage(application: FastAPI, tmp_path: Path) -> Iterator[FileStorage]:
+    storage = FileStorage(
+        tmp_path,
+        "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+        100 * 1024 * 1024,
+    )
+    application.dependency_overrides[get_file_storage] = lambda: storage
+    yield storage
+    application.dependency_overrides.pop(get_file_storage, None)
+
+
+@pytest.fixture
 def client(
-    application: FastAPI, session_factory: sessionmaker[Session]
+    application: FastAPI,
+    session_factory: sessionmaker[Session],
+    file_storage: FileStorage,
 ) -> Iterator[TestClient]:
     test_client: TestClient = application.state.test_client
     test_client.cookies.clear()
     with session_factory() as session:
         session.execute(
-            text("TRUNCATE TABLE audit_logs, users RESTART IDENTITY CASCADE")
+            text(
+                "TRUNCATE TABLE access_events, data_objects, audit_logs, users, "
+                "departments, categories RESTART IDENTITY CASCADE"
+            )
         )
         session.commit()
     yield test_client

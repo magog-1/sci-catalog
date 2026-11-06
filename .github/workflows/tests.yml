@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APP_SESSION_SECRET_KEY: ci-only-session-secret-key-with-32-characters
+      DATA_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
       POSTGRES_HOST: localhost
       POSTGRES_PORT: 5432
       POSTGRES_DB: sci_catalog

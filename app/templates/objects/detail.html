@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <span class="badge">{{ object_status_labels[data_object.status] }}</span>
+        <h1>{{ data_object.title }}</h1>
+        <p>{{ object_type_labels[data_object.object_type] }} · версия {{ data_object.version_number }}</p>
+    </div>
+    <div class="form-actions">
+        <a class="button" href="/objects/{{ data_object.id }}/download">Скачать</a>
+        {% if can_edit_object(current_user, data_object) %}<a class="button button-secondary" href="/objects/{{ data_object.id }}/edit">Редактировать</a>{% endif %}
+    </div>
+</div>
+<section class="panel">
+    <h2>Метаданные</h2>
+    <dl class="details-list">
+        <div><dt>Описание</dt><dd class="preformatted">{{ data_object.description or "—" }}</dd></div>
+        <div><dt>Авторы</dt><dd>{{ data_object.authors | join(", ") if data_object.authors else "—" }}</dd></div>
+        <div><dt>Теги</dt><dd>{{ data_object.tags | join(", ") if data_object.tags else "—" }}</dd></div>
+        <div><dt>DOI</dt><dd>{{ data_object.doi or "—" }}</dd></div>
+        <div><dt>Источник</dt><dd>{{ source_type_labels[data_object.source_type] }}</dd></div>
+        <div><dt>URL источника</dt><dd>{{ data_object.source_url or "—" }}</dd></div>
+        <div><dt>Дата публикации</dt><dd>{{ data_object.publication_date | date }}</dd></div>
+        <div><dt>Язык</dt><dd>{{ data_object.language or "—" }}</dd></div>
+    </dl>
+</section>
+<section class="panel">
+    <h2>Принадлежность</h2>
+    <dl class="details-list">
+        <div><dt>Отдел</dt><dd>{{ data_object.department.name }}</dd></div>
+        <div><dt>Категория</dt><dd>{{ data_object.category.name }}</dd></div>
+        <div><dt>Владелец</dt><dd>{{ data_object.owner.full_name }}</dd></div>
+    </dl>
+</section>
+<section class="panel">
+    <h2>Файл</h2>
+    <dl class="details-list">
+        <div><dt>Исходное имя</dt><dd>{{ data_object.original_filename }}</dd></div>
+        <div><dt>MIME-тип</dt><dd>{{ data_object.mime_type }}</dd></div>
+        <div><dt>Размер</dt><dd>{{ data_object.size_bytes | filesize }} ({{ data_object.size_bytes }} байт)</dd></div>
+        <div><dt>SHA-256 исходного файла</dt><dd><code class="breakable">{{ data_object.sha256 }}</code></dd></div>
+    </dl>
+</section>
+<section class="panel">
+    <h2>Версия</h2>
+    <p>Версия {{ data_object.version_number }}. {% if data_object.is_current %}Текущая версия.{% else %}Не текущая версия.{% endif %}</p>
+</section>
+<section class="panel">
+    <h2>Жизненный цикл</h2>
+    <dl class="details-list">
+        <div><dt>Создан</dt><dd>{{ data_object.created_at | datetime }}</dd></div>
+        <div><dt>Изменён</dt><dd>{{ data_object.updated_at | datetime }}</dd></div>
+        <div><dt>Последнее обращение</dt><dd>{{ data_object.last_access_at | datetime }}</dd></div>
+        <div><dt>Срок хранения</dt><dd>{{ data_object.retention_until | date }}</dd></div>
+    </dl>
+</section>
+{% if can_change_object_status(current_user) %}
+<section class="panel">
+    <h2>Действия</h2>
+    {% if data_object.status.value == "active" %}
+    <form method="post" action="/objects/{{ data_object.id }}/archive" data-confirm="Архивировать объект? Файл будет сохранён.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button button-danger" type="submit">Архивировать</button>
+    </form>
+    {% else %}
+    <form method="post" action="/objects/{{ data_object.id }}/restore" data-confirm="Вернуть объект из архива?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button" type="submit">Вернуть из архива</button>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

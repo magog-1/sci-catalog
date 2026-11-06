@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -6,8 +6,14 @@ from fastapi import Request, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from app.models.data_object import ObjectStatus, ObjectType, SourceType
 from app.models.user import UserRole
 from app.security import get_csrf_token
+from app.services.catalog import (
+    can_change_object_status,
+    can_create_objects,
+    can_edit_object,
+)
 
 ROLE_LABELS = {
     UserRole.OWNER: "Владелец",
@@ -25,16 +31,60 @@ ACTION_LABELS = {
     "user.activated": "Активация пользователя",
     "user.deactivated": "Деактивация пользователя",
     "user.password_reset": "Сброс пароля",
+    "object.created": "Создание объекта",
+    "object.updated": "Изменение объекта",
+    "object.archived": "Архивация объекта",
+    "object.restored": "Возврат объекта из архива",
 }
+OBJECT_TYPE_LABELS = {
+    ObjectType.PREPRINT: "Препринт",
+    ObjectType.ARTICLE: "Опубликованная статья",
+    ObjectType.REPORT: "Отчёт",
+    ObjectType.PRESENTATION: "Презентация",
+    ObjectType.DATASET: "Набор данных",
+    ObjectType.OTHER: "Другое",
+}
+SOURCE_TYPE_LABELS = {
+    SourceType.UPLOAD: "Ручная загрузка",
+    SourceType.ARXIV: "arXiv",
+    SourceType.OPENALEX: "OpenAlex",
+}
+OBJECT_STATUS_LABELS = {
+    ObjectStatus.ACTIVE: "Активен",
+    ObjectStatus.ARCHIVED: "Архивирован",
+    ObjectStatus.DELETED: "Удалён",
+}
+
+
+def format_file_size(size_bytes: int | None) -> str:
+    if size_bytes is None:
+        return "—"
+    size = float(size_bytes)
+    for unit in ("Б", "КБ", "МБ", "ГБ"):
+        if size < 1024 or unit == "ГБ":
+            return f"{size:.0f} {unit}" if unit == "Б" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} ГБ"
+
 
 templates = Jinja2Templates(
     directory=Path(__file__).resolve().parent / "templates"
 )
 templates.env.globals["role_labels"] = ROLE_LABELS
 templates.env.globals["action_labels"] = ACTION_LABELS
+templates.env.globals["object_type_labels"] = OBJECT_TYPE_LABELS
+templates.env.globals["source_type_labels"] = SOURCE_TYPE_LABELS
+templates.env.globals["object_status_labels"] = OBJECT_STATUS_LABELS
+templates.env.globals["can_create_objects"] = can_create_objects
+templates.env.globals["can_edit_object"] = can_edit_object
+templates.env.globals["can_change_object_status"] = can_change_object_status
 templates.env.filters["datetime"] = lambda value: (
     value.strftime("%d.%m.%Y %H:%M UTC") if isinstance(value, datetime) else "—"
 )
+templates.env.filters["date"] = lambda value: (
+    value.strftime("%d.%m.%Y") if isinstance(value, date) else "—"
+)
+templates.env.filters["filesize"] = format_file_size
 
 
 def set_flash(request: Request, message: str, category: str = "success") -> None:

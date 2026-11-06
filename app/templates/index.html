@@ -4,13 +4,39 @@
 <div class="page-heading">
     <div>
         <h1>Обзор</h1>
-        <p>Рабочая область системы каталогизации научных данных.</p>
+        <p>Актуальные сведения о каталоге научных данных.</p>
     </div>
+    {% if can_create_objects(current_user) %}<a class="button" href="/objects/new">Создать объект</a>{% endif %}
 </div>
+<section class="stats-grid" aria-label="Показатели каталога">
+    <div class="stat-card"><span>Активные объекты</span><strong>{{ active_count }}</strong><a href="/objects?object_status=active">Открыть каталог</a></div>
+    <div class="stat-card"><span>Архивные объекты</span><strong>{{ archived_count }}</strong><a href="/objects?object_status=archived">Открыть архив</a></div>
+    <div class="stat-card"><span>Общий объём активных файлов</span><strong>{{ total_size | filesize }}</strong><span>{{ total_size }} байт</span></div>
+</section>
 <section class="panel">
-    <h2>Добро пожаловать, {{ current_user.full_name }}</h2>
-    <p>Вы вошли как <strong>{{ current_user.username }}</strong>. Ваша роль: <strong>{{ role_labels[current_user.role] }}</strong>.</p>
-    <p><a href="/account">Сведения об учётной записи</a></p>
+    <div class="panel-heading">
+        <h2>Последние изменённые объекты</h2>
+        <a href="/objects">Весь каталог</a>
+    </div>
+    {% if recent_objects %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Название</th><th>Владелец</th><th>Статус</th><th>Изменён</th></tr></thead>
+            <tbody>
+            {% for object in recent_objects %}
+                <tr>
+                    <td class="object-title"><a href="/objects/{{ object.id }}">{{ object.title }}</a></td>
+                    <td>{{ object.owner.full_name }}</td>
+                    <td>{{ object_status_labels[object.status] }}</td>
+                    <td>{{ object.updated_at | datetime }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">Объектов пока нет.</p>
+    {% endif %}
 </section>
 {% if current_user.role.value in ["admin", "auditor"] %}
 <section class="panel">
