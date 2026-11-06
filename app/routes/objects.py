@@ -1,0 +1,550 @@
+import math
+import secrets
+import uuid
+from typing import Annotated
+from urllib.parse import quote
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from sqlalchemy.orm import Session
+
+from app.dependencies import CurrentUserDep, SessionDep, csrf_protect, require_roles
+from app.models.access_event import AccessEventType
+from app.models.data_object import DataObject, ObjectStatus
+from app.models.user import User, UserRole
+from app.routes.auth import client_ip
+from app.services.catalog import (
+    CATALOG_PAGE_SIZE,
+    CatalogServiceError,
+    change_object_status,
+    create_object,
+    ensure_can_edit,
+    form_options,
+    get_object,
+    list_objects,
+    record_access,
+    update_object,
+)
+from app.services.storage import (
+    FileStorage,
+    FileStorageError,
+    UploadValidationError,
+    get_file_storage,
+)
+from app.ui import render_template, set_flash
+
+router = APIRouter(prefix="/objects", tags=["objects"])
+StorageDep = Annotated[FileStorage, Depends(get_file_storage)]
+CreateUserDep = Annotated[
+    User, Depends(require_roles(UserRole.OWNER, UserRole.STEWARD, UserRole.ADMIN))
+]
+StatusUserDep = Annotated[
+    User, Depends(require_roles(UserRole.STEWARD, UserRole.ADMIN))
+]
+
+
+def object_or_404(session: Session, object_id: uuid.UUID) -> DataObject:
+    data_object = get_object(session, object_id)
+    if data_object is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return data_object
+
+
+def metadata_form(
+    *,
+    title: str,
+    description: str,
+    object_type: str,
+    department_id: str,
+    category_id: str,
+    owner_id: str,
+    doi: str,
+    source_url: str,
+    publication_date: str,
+    language: str,
+    authors: str,
+    tags: str,
+) -> dict[str, str]:
+    return {
+        "title": title,
+        "description": description,
+        "object_type": object_type,
+        "department_id": department_id,
+        "category_id": category_id,
+        "owner_id": owner_id,
+        "doi": doi,
+        "source_url": source_url,
+        "publication_date": publication_date,
+        "language": language,
+        "authors": authors,
+        "tags": tags,
+    }
+
+
+def existing_object_form(data_object: DataObject) -> dict[str, str]:
+    return {
+        "title": data_object.title,
+        "description": data_object.description or "",
+        "object_type": data_object.object_type.value,
+        "department_id": str(data_object.department_id),
+        "category_id": str(data_object.category_id),
+        "owner_id": str(data_object.owner_id),
+        "doi": data_object.doi or "",
+        "source_url": data_object.source_url or "",
+        "publication_date": (
+            data_object.publication_date.isoformat()
+            if data_object.publication_date
+            else ""
+        ),
+        "language": data_object.language or "",
+        "authors": ", ".join(data_object.authors),
+        "tags": ", ".join(data_object.tags),
+    }
+
+
+def render_object_form(
+    request: Request,
+    session: Session,
+    *,
+    edited_object: DataObject | None,
+    form: dict[str, str],
+    actor: User,
+    error: str | None = None,
+    field_errors: dict[str, str] | None = None,
+    submission_token: str = "",
+    status_code: int = status.HTTP_200_OK,
+) -> HTMLResponse:
+    return render_template(
+        request,
+        "objects/form.html",
+        {
+            "page_title": (
+                "Редактирование объекта" if edited_object else "Создание объекта"
+            ),
+            "edited_object": edited_object,
+            "form": form,
+            "error": error,
+            "field_errors": field_errors or {},
+            "submission_token": submission_token,
+            **form_options(session),
+        },
+        status_code=status_code,
+    )
+
+
+def raise_service_http_error(exc: CatalogServiceError) -> None:
+    raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get("", response_class=HTMLResponse)
+def catalog(
+    request: Request,
+    session: SessionDep,
+    user: CurrentUserDep,
+    page: Annotated[int, Query(ge=1)] = 1,
+    object_status: str = "active",
+) -> HTMLResponse:
+    try:
+        selected_status = ObjectStatus(object_status)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректный статус."
+        ) from exc
+    if selected_status not in {ObjectStatus.ACTIVE, ObjectStatus.ARCHIVED}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректный статус."
+        )
+    objects, total = list_objects(session, status=selected_status, page=page)
+    return render_template(
+        request,
+        "objects/list.html",
+        {
+            "page_title": "Каталог",
+            "objects": objects,
+            "selected_status": selected_status,
+            "total": total,
+            "page": page,
+            "total_pages": max(1, math.ceil(total / CATALOG_PAGE_SIZE)),
+        },
+    )
+
+
+@router.get("/new", response_class=HTMLResponse)
+def new_object_page(
+    request: Request, session: SessionDep, actor: CreateUserDep
+) -> HTMLResponse:
+    return render_object_form(
+        request,
+        session,
+        edited_object=None,
+        form={"owner_id": str(actor.id)},
+        actor=actor,
+        submission_token=secrets.token_urlsafe(24),
+    )
+
+
+@router.post(
+    "/new",
+    response_class=HTMLResponse,
+    response_model=None,
+    dependencies=[Depends(csrf_protect)],
+)
+def create_object_action(
+    request: Request,
+    session: SessionDep,
+    storage: StorageDep,
+    actor: CreateUserDep,
+    title: Annotated[str, Form()],
+    description: Annotated[str, Form()],
+    object_type: Annotated[str, Form()],
+    department_id: Annotated[str, Form()],
+    category_id: Annotated[str, Form()],
+    owner_id: Annotated[str, Form()] = "",
+    doi: Annotated[str, Form()] = "",
+    source_url: Annotated[str, Form()] = "",
+    publication_date: Annotated[str, Form()] = "",
+    language: Annotated[str, Form()] = "",
+    authors: Annotated[str, Form()] = "",
+    tags: Annotated[str, Form()] = "",
+    submission_token: Annotated[str, Form()] = "",
+    file: Annotated[UploadFile | None, File()] = None,
+) -> HTMLResponse | RedirectResponse:
+    form = metadata_form(
+        title=title,
+        description=description,
+        object_type=object_type,
+        department_id=department_id,
+        category_id=category_id,
+        owner_id=owner_id,
+        doi=doi,
+        source_url=source_url,
+        publication_date=publication_date,
+        language=language,
+        authors=authors,
+        tags=tags,
+    )
+    completed_submissions = request.session.get("completed_object_submissions", [])
+    if not submission_token:
+        form_error = CatalogServiceError("Повторите отправку формы создания объекта.")
+    elif submission_token in completed_submissions:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Эта форма уже была отправлена.",
+        )
+    else:
+        form_error = None
+    if form_error is not None:
+        return render_object_form(
+            request,
+            session,
+            edited_object=None,
+            form=form,
+            actor=actor,
+            error=str(form_error),
+            submission_token=submission_token,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    stored_path = None
+    try:
+        if file is None:
+            raise UploadValidationError(
+                "Выберите файл для загрузки.",
+            )
+        content = file.file.read(storage.max_upload_size_bytes + 1)
+        data_object = create_object(
+            session,
+            storage,
+            actor=actor,
+            content=content,
+            filename=file.filename or "",
+            ip_address=client_ip(request),
+            **form,
+        )
+        stored_path = data_object.stored_path
+        session.commit()
+    except UploadValidationError as exc:
+        session.rollback()
+        if stored_path is not None:
+            storage.delete(stored_path)
+        return render_object_form(
+            request,
+            session,
+            edited_object=None,
+            form=form,
+            actor=actor,
+            error=str(exc),
+            field_errors={"file": str(exc)},
+            submission_token=submission_token,
+            status_code=exc.status_code,
+        )
+    except CatalogServiceError as exc:
+        session.rollback()
+        if stored_path is not None:
+            storage.delete(stored_path)
+        if exc.status_code != status.HTTP_400_BAD_REQUEST:
+            raise_service_http_error(exc)
+        return render_object_form(
+            request,
+            session,
+            edited_object=None,
+            form=form,
+            actor=actor,
+            error=str(exc),
+            field_errors=exc.field_errors,
+            submission_token=submission_token,
+            status_code=exc.status_code,
+        )
+    except FileStorageError as exc:
+        session.rollback()
+        if stored_path is not None:
+            storage.delete(stored_path)
+        return render_object_form(
+            request,
+            session,
+            edited_object=None,
+            form=form,
+            actor=actor,
+            error=str(exc),
+            field_errors={"file": str(exc)},
+            submission_token=submission_token,
+            status_code=exc.status_code,
+        )
+    except Exception:
+        session.rollback()
+        if stored_path is not None:
+            storage.delete(stored_path)
+        raise
+
+    request.session["completed_object_submissions"] = [
+        *completed_submissions[-19:],
+        submission_token,
+    ]
+    set_flash(request, "Объект создан, файл сохранён в зашифрованном виде.")
+    return RedirectResponse(
+        f"/objects/{data_object.id}", status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.get("/{object_id}", response_class=HTMLResponse)
+def object_details(
+    request: Request,
+    session: SessionDep,
+    user: CurrentUserDep,
+    object_id: uuid.UUID,
+) -> HTMLResponse:
+    data_object = object_or_404(session, object_id)
+    record_access(
+        session,
+        data_object=data_object,
+        user=user,
+        event_type=AccessEventType.VIEW,
+        ip_address=client_ip(request),
+    )
+    session.commit()
+    return render_template(
+        request,
+        "objects/detail.html",
+        {"page_title": data_object.title, "data_object": data_object},
+    )
+
+
+@router.get("/{object_id}/edit", response_class=HTMLResponse)
+def edit_object_page(
+    request: Request,
+    session: SessionDep,
+    actor: CurrentUserDep,
+    object_id: uuid.UUID,
+) -> HTMLResponse:
+    data_object = object_or_404(session, object_id)
+    try:
+        ensure_can_edit(actor, data_object)
+    except CatalogServiceError as exc:
+        raise_service_http_error(exc)
+    return render_object_form(
+        request,
+        session,
+        edited_object=data_object,
+        form=existing_object_form(data_object),
+        actor=actor,
+    )
+
+
+@router.post(
+    "/{object_id}/edit",
+    response_class=HTMLResponse,
+    response_model=None,
+    dependencies=[Depends(csrf_protect)],
+)
+def edit_object_action(
+    request: Request,
+    session: SessionDep,
+    actor: CurrentUserDep,
+    object_id: uuid.UUID,
+    title: Annotated[str, Form()],
+    description: Annotated[str, Form()],
+    object_type: Annotated[str, Form()],
+    department_id: Annotated[str, Form()],
+    category_id: Annotated[str, Form()],
+    owner_id: Annotated[str, Form()] = "",
+    doi: Annotated[str, Form()] = "",
+    source_url: Annotated[str, Form()] = "",
+    publication_date: Annotated[str, Form()] = "",
+    language: Annotated[str, Form()] = "",
+    authors: Annotated[str, Form()] = "",
+    tags: Annotated[str, Form()] = "",
+) -> HTMLResponse | RedirectResponse:
+    data_object = object_or_404(session, object_id)
+    form = metadata_form(
+        title=title,
+        description=description,
+        object_type=object_type,
+        department_id=department_id,
+        category_id=category_id,
+        owner_id=owner_id,
+        doi=doi,
+        source_url=source_url,
+        publication_date=publication_date,
+        language=language,
+        authors=authors,
+        tags=tags,
+    )
+    try:
+        update_object(
+            session,
+            data_object=data_object,
+            actor=actor,
+            ip_address=client_ip(request),
+            **form,
+        )
+        session.commit()
+    except CatalogServiceError as exc:
+        session.rollback()
+        if exc.status_code != status.HTTP_400_BAD_REQUEST:
+            raise_service_http_error(exc)
+        return render_object_form(
+            request,
+            session,
+            edited_object=data_object,
+            form=form,
+            actor=actor,
+            error=str(exc),
+            field_errors=exc.field_errors,
+            status_code=exc.status_code,
+        )
+    set_flash(request, "Метаданные объекта сохранены. Файл не изменён.")
+    return RedirectResponse(
+        f"/objects/{data_object.id}", status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.post(
+    "/{object_id}/archive", dependencies=[Depends(csrf_protect)], response_model=None
+)
+def archive_object(
+    request: Request,
+    session: SessionDep,
+    actor: StatusUserDep,
+    object_id: uuid.UUID,
+) -> RedirectResponse:
+    data_object = object_or_404(session, object_id)
+    try:
+        change_object_status(
+            session,
+            data_object=data_object,
+            actor=actor,
+            new_status=ObjectStatus.ARCHIVED,
+            ip_address=client_ip(request),
+        )
+        session.commit()
+    except CatalogServiceError as exc:
+        session.rollback()
+        raise_service_http_error(exc)
+    set_flash(request, "Объект архивирован. Файл сохранён.")
+    return RedirectResponse(
+        f"/objects/{data_object.id}", status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.post(
+    "/{object_id}/restore", dependencies=[Depends(csrf_protect)], response_model=None
+)
+def restore_object(
+    request: Request,
+    session: SessionDep,
+    actor: StatusUserDep,
+    object_id: uuid.UUID,
+) -> RedirectResponse:
+    data_object = object_or_404(session, object_id)
+    try:
+        change_object_status(
+            session,
+            data_object=data_object,
+            actor=actor,
+            new_status=ObjectStatus.ACTIVE,
+            ip_address=client_ip(request),
+        )
+        session.commit()
+    except CatalogServiceError as exc:
+        session.rollback()
+        raise_service_http_error(exc)
+    set_flash(request, "Объект возвращён из архива.")
+    return RedirectResponse(
+        f"/objects/{data_object.id}", status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.get("/{object_id}/download", response_model=None)
+def download_object(
+    request: Request,
+    session: SessionDep,
+    storage: StorageDep,
+    user: CurrentUserDep,
+    object_id: uuid.UUID,
+) -> Response:
+    data_object = object_or_404(session, object_id)
+    try:
+        content = storage.load(
+            data_object.stored_path or "", data_object.encryption_nonce
+        )
+    except FileStorageError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    record_access(
+        session,
+        data_object=data_object,
+        user=user,
+        event_type=AccessEventType.DOWNLOAD,
+        ip_address=client_ip(request),
+    )
+    session.commit()
+    ascii_filename = (
+        data_object.original_filename.encode("ascii", "ignore")
+        .decode("ascii")
+        .replace('"', "")
+        .replace("\r", "")
+        .replace("\n", "")
+    )
+    if not ascii_filename:
+        ascii_filename = "download"
+    disposition = (
+        f'attachment; filename="{ascii_filename}"; '
+        f"filename*=UTF-8''{quote(data_object.original_filename, safe='')}"
+    )
+    return Response(
+        content=content,
+        media_type=data_object.mime_type,
+        headers={
+            "Content-Disposition": disposition,
+            "Cache-Control": "private, no-store",
+        },
+    )

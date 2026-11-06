@@ -9,7 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import AppSettings
 from app.logging_config import configure_logging
-from app.routes import audit, auth, health, pages, users
+from app.routes import audit, auth, health, objects, pages, users
 from app.ui import render_template
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ def create_app() -> FastAPI:
     )
     application.include_router(auth.router)
     application.include_router(pages.router)
+    application.include_router(objects.router)
     application.include_router(users.router)
     application.include_router(audit.router)
     application.include_router(health.router)
@@ -56,8 +57,15 @@ def create_app() -> FastAPI:
                 headers=exc.headers,
             )
         messages = {
+            status.HTTP_400_BAD_REQUEST: "Проверьте параметры запроса.",
             status.HTTP_403_FORBIDDEN: "У вас недостаточно прав для этого действия.",
             status.HTTP_404_NOT_FOUND: "Запрошенная страница не найдена.",
+            status.HTTP_409_CONFLICT: (
+                "Действие конфликтует с текущим состоянием. Обновите страницу."
+            ),
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE: (
+                "Размер загружаемого файла превышает допустимый предел."
+            ),
         }
         return render_template(
             request,

@@ -4,6 +4,7 @@ from fastapi.responses import HTMLResponse
 from app.dependencies import CurrentUserDep, SessionDep
 from app.models.user import UserRole
 from app.services.audit import list_recent_audit_entries
+from app.services.catalog import overview
 from app.ui import render_template
 
 router = APIRouter(tags=["pages"])
@@ -19,7 +20,11 @@ def index(request: Request, session: SessionDep, user: CurrentUserDep) -> HTMLRe
     return render_template(
         request,
         "index.html",
-        {"page_title": "Обзор", "recent_entries": recent_entries},
+        {
+            "page_title": "Обзор",
+            "recent_entries": recent_entries,
+            **overview(session),
+        },
     )
 
 

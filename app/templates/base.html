@@ -18,6 +18,7 @@
         </a>
         <nav aria-label="Основная навигация">
             <a href="/" {% if page_title == "Обзор" %}aria-current="page"{% endif %}>Обзор</a>
+            <a href="/objects" {% if page_title == "Каталог" %}aria-current="page"{% endif %}>Каталог</a>
             <a href="/account" {% if page_title == "Учётная запись" %}aria-current="page"{% endif %}>Учётная запись</a>
             {% if current_user.role.value == "admin" %}
             <a href="/admin/users" {% if page_title in ["Пользователи", "Создание пользователя", "Редактирование пользователя"] %}aria-current="page"{% endif %}>Пользователи</a>

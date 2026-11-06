@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>{{ "Редактирование объекта" if edited_object else "Создание объекта" }}</h1>
+        <p>Поля, отмеченные *, обязательны. {% if edited_object %}Файл на этом этапе не заменяется.{% endif %}</p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<form class="object-form" method="post" enctype="multipart/form-data" action="{{ '/objects/' ~ edited_object.id ~ '/edit' if edited_object else '/objects/new' }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if not edited_object %}<input type="hidden" name="submission_token" value="{{ submission_token }}">{% endif %}
+    <section class="panel">
+        <h2>Основные сведения</h2>
+        <div class="form-grid">
+            <div class="field field-wide">
+                <label for="title">Название *</label>
+                <input id="title" name="title" maxlength="500" required value="{{ form.get('title', '') }}" {% if field_errors.title %}aria-invalid="true" aria-describedby="title-error"{% endif %}>
+                {% if field_errors.title %}<small class="field-error" id="title-error">{{ field_errors.title }}</small>{% endif %}
+            </div>
+            <div class="field">
+                <label for="object_type">Тип *</label>
+                <select id="object_type" name="object_type" required>
+                    <option value="">Выберите тип</option>
+                    {% for value, label in object_type_labels.items() %}<option value="{{ value.value }}" {% if form.get('object_type') == value.value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                {% if field_errors.object_type %}<small class="field-error">{{ field_errors.object_type }}</small>{% endif %}
+            </div>
+            <div class="field field-wide">
+                <label for="description">Описание</label>
+                <textarea id="description" name="description" rows="5">{{ form.get('description', '') }}</textarea>
+            </div>
+            <div class="field">
+                <label for="authors">Авторы</label>
+                <textarea id="authors" name="authors" rows="3" aria-describedby="authors-help">{{ form.get('authors', '') }}</textarea>
+                <small id="authors-help">Разделяйте имена запятой или новой строкой.</small>
+            </div>
+            <div class="field">
+                <label for="tags">Теги</label>
+                <textarea id="tags" name="tags" rows="3" aria-describedby="tags-help">{{ form.get('tags', '') }}</textarea>
+                <small id="tags-help">Разделяйте теги запятой или новой строкой.</small>
+            </div>
+        </div>
+    </section>
+    <section class="panel">
+        <h2>Принадлежность</h2>
+        <div class="form-grid">
+            <div class="field">
+                <label for="department_id">Отдел *</label>
+                <select id="department_id" name="department_id" required>
+                    <option value="">Выберите отдел</option>
+                    {% for department in departments %}<option value="{{ department.id }}" {% if form.get('department_id') == department.id|string %}selected{% endif %}>{{ department.name }}</option>{% endfor %}
+                </select>
+                {% if field_errors.department_id %}<small class="field-error">{{ field_errors.department_id }}</small>{% endif %}
+            </div>
+            <div class="field">
+                <label for="category_id">Категория *</label>
+                <select id="category_id" name="category_id" required>
+                    <option value="">Выберите категорию</option>
+                    {% for category in categories %}<option value="{{ category.id }}" {% if form.get('category_id') == category.id|string %}selected{% endif %}>{{ category.name }}</option>{% endfor %}
+                </select>
+                {% if field_errors.category_id %}<small class="field-error">{{ field_errors.category_id }}</small>{% endif %}
+            </div>
+            {% if current_user.role.value == "owner" %}
+            <input type="hidden" name="owner_id" value="{{ current_user.id }}">
+            <div class="field"><span class="field-label">Владелец</span><p>{{ current_user.full_name }}</p></div>
+            {% else %}
+            <div class="field">
+                <label for="owner_id">Владелец *</label>
+                <select id="owner_id" name="owner_id" required>
+                    <option value="">Выберите владельца</option>
+                    {% for owner in owners %}<option value="{{ owner.id }}" {% if form.get('owner_id') == owner.id|string %}selected{% endif %}>{{ owner.full_name }} ({{ owner.username }})</option>{% endfor %}
+                </select>
+                {% if field_errors.owner_id %}<small class="field-error">{{ field_errors.owner_id }}</small>{% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </section>
+    <section class="panel">
+        <h2>Источник и публикация</h2>
+        <div class="form-grid">
+            <div class="field"><label for="doi">DOI</label><input id="doi" name="doi" maxlength="255" value="{{ form.get('doi', '') }}">{% if field_errors.doi %}<small class="field-error">{{ field_errors.doi }}</small>{% endif %}</div>
+            <div class="field"><label for="publication_date">Дата публикации</label><input id="publication_date" type="date" name="publication_date" value="{{ form.get('publication_date', '') }}">{% if field_errors.publication_date %}<small class="field-error">{{ field_errors.publication_date }}</small>{% endif %}</div>
+            <div class="field field-wide"><label for="source_url">URL источника</label><input id="source_url" type="url" name="source_url" value="{{ form.get('source_url', '') }}"></div>
+            <div class="field"><label for="language">Язык</label><input id="language" name="language" maxlength="20" placeholder="ru, en" value="{{ form.get('language', '') }}">{% if field_errors.language %}<small class="field-error">{{ field_errors.language }}</small>{% endif %}</div>
+        </div>
+    </section>
+    <section class="panel">
+        <h2>Файл</h2>
+        {% if edited_object %}
+        <p>{{ edited_object.original_filename }} · {{ edited_object.size_bytes | filesize }}</p>
+        <p class="muted">Замена файла и создание новой версии не входят в текущий этап.</p>
+        {% else %}
+        <div class="field">
+            <label for="file">Файл *</label>
+            <input id="file" type="file" name="file" required accept=".pdf,.zip,.txt,application/pdf,application/zip,text/plain">
+            <small>PDF, ZIP или текст UTF-8. Тип проверяется по содержимому.</small>
+            {% if field_errors.file %}<small class="field-error">{{ field_errors.file }}</small>{% endif %}
+        </div>
+        {% endif %}
+    </section>
+    <div class="form-actions">
+        <button class="button" type="submit">Сохранить</button>
+        <a class="button button-secondary" href="{{ '/objects/' ~ edited_object.id if edited_object else '/objects' }}">Отмена</a>
+    </div>
+</form>
+{% endblock %}
