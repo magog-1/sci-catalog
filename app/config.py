@@ -60,12 +60,23 @@ class ElasticsearchSettings(BaseSettings):
         return f"{self.scheme}://{self.host}:{self.port}"
 
 
+class StorageSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="DATA_", env_file=".env", extra="ignore"
+    )
+
+    encryption_key: str = Field(default="", repr=False)
+    storage_path: str = "/app/storage"
+    max_upload_size_bytes: int = Field(default=100 * 1024 * 1024, ge=1)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app: AppSettings = Field(default_factory=AppSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     elasticsearch: ElasticsearchSettings = Field(default_factory=ElasticsearchSettings)
+    storage: StorageSettings = Field(default_factory=StorageSettings)
 
 
 @lru_cache
