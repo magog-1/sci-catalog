@@ -192,3 +192,5 @@ th { color: #34495a; background: #f7f9fb; white-space: nowrap; }
     .form-grid { grid-template-columns: 1fr; }
     .field-wide { grid-column: auto; }
 }
+
+.table-wrapper table { min-width: 760px; }
