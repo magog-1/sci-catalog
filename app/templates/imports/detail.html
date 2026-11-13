@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div><h1>Задание импорта</h1><p>{{ import_source_labels[job.source_type] }} · {{ import_status_labels[job.status] }}</p></div>
+    <a class="button button-secondary" href="/imports">К списку заданий</a>
+</div>
+<section class="panel">
+    <h2>Результат</h2>
+    <dl class="details-list">
+        <div><dt>Инициатор</dt><dd>{{ job.creator.full_name }}</dd></div>
+        <div><dt>Создано</dt><dd>{{ job.created_at | datetime }}</dd></div>
+        <div><dt>Начато</dt><dd>{{ job.started_at | datetime }}</dd></div>
+        <div><dt>Завершено</dt><dd>{{ job.finished_at | datetime }}</dd></div>
+        <div><dt>Всего записей</dt><dd>{{ job.total_count }}</dd></div>
+        <div><dt>Успешно</dt><dd>{{ job.success_count }}</dd></div>
+        <div><dt>Пропущено</dt><dd>{{ job.skipped_count }}</dd></div>
+        <div><dt>Ошибки</dt><dd>{{ job.error_count }}</dd></div>
+    </dl>
+</section>
+<section class="panel">
+    <h2>Параметры</h2>
+    <dl class="details-list">{% for key, value in job.parameters.items() %}<div><dt>{{ key }}</dt><dd class="breakable">{{ value }}</dd></div>{% endfor %}</dl>
+</section>
+<section class="panel">
+    <h2>Сообщения</h2>
+    {% if job.error_details %}<div class="table-wrapper"><table>
+        <thead><tr><th>Запись</th><th>Тип</th><th>Сообщение</th></tr></thead>
+        <tbody>{% for item in job.error_details %}<tr><td class="breakable">{{ item.record }}</td><td>{{ "Пропуск" if item.kind == "skipped" else "Ошибка" }}</td><td>{{ item.message }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="empty-state">Ошибок и пропусков нет.</p>{% endif %}
+</section>
+{% endblock %}

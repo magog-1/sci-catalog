@@ -8,7 +8,7 @@
         <p>{{ object_type_labels[data_object.object_type] }} · версия {{ data_object.version_number }}</p>
     </div>
     <div class="form-actions">
-        <a class="button" href="/objects/{{ data_object.id }}/download">Скачать</a>
+        {% if data_object.stored_path %}<a class="button" href="/objects/{{ data_object.id }}/download">Скачать</a>{% endif %}
         {% if can_edit_object(current_user, data_object) %}<a class="button button-secondary" href="/objects/{{ data_object.id }}/edit">Редактировать</a>{% endif %}
     </div>
 </div>
@@ -20,7 +20,9 @@
         <div><dt>Теги</dt><dd>{{ data_object.tags | join(", ") if data_object.tags else "—" }}</dd></div>
         <div><dt>DOI</dt><dd>{{ data_object.doi or "—" }}</dd></div>
         <div><dt>Источник</dt><dd>{{ source_type_labels[data_object.source_type] }}</dd></div>
-        <div><dt>URL источника</dt><dd>{{ data_object.source_url or "—" }}</dd></div>
+        <div><dt>Внешний идентификатор</dt><dd class="breakable">{{ data_object.external_id or "—" }}</dd></div>
+        {% if data_object.source_metadata.openalex_work_id %}<div><dt>OpenAlex work ID</dt><dd class="breakable">{{ data_object.source_metadata.openalex_work_id }}</dd></div>{% endif %}
+        <div><dt>URL источника</dt><dd class="breakable">{{ data_object.source_url or "—" }}</dd></div>
         <div><dt>Дата публикации</dt><dd>{{ data_object.publication_date | date }}</dd></div>
         <div><dt>Язык</dt><dd>{{ data_object.language or "—" }}</dd></div>
     </dl>
@@ -35,16 +37,27 @@
 </section>
 <section class="panel">
     <h2>Файл</h2>
+    {% if data_object.stored_path %}
     <dl class="details-list">
         <div><dt>Исходное имя</dt><dd>{{ data_object.original_filename }}</dd></div>
         <div><dt>MIME-тип</dt><dd>{{ data_object.mime_type }}</dd></div>
         <div><dt>Размер</dt><dd>{{ data_object.size_bytes | filesize }} ({{ data_object.size_bytes }} байт)</dd></div>
         <div><dt>SHA-256 исходного файла</dt><dd><code class="breakable">{{ data_object.sha256 }}</code></dd></div>
     </dl>
+    {% else %}<p class="empty-state">PDF не загружался. Доступны метаданные и ссылка на внешний источник.</p>{% endif %}
 </section>
 <section class="panel">
-    <h2>Версия</h2>
-    <p>Версия {{ data_object.version_number }}. {% if data_object.is_current %}Текущая версия.{% else %}Не текущая версия.{% endif %}</p>
+    <h2>Версии</h2>
+    <p>Текущий объект: версия {{ data_object.version_number }}. {% if data_object.is_current %}Текущая версия группы.{% else %}Не текущая версия группы.{% endif %}</p>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Версия</th><th>Внешний идентификатор</th><th>Состояние</th><th>Файл</th></tr></thead>
+        <tbody>{% for version in versions %}<tr>
+            <td><a href="/objects/{{ version.id }}">v{{ version.version_number }}</a></td>
+            <td class="breakable">{{ version.external_id or "—" }}</td>
+            <td>{{ "Текущая" if version.is_current else "Предыдущая" }}</td>
+            <td>{% if version.stored_path %}<a href="/objects/{{ version.id }}/download">Скачать</a>{% else %}Не загружен{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
 </section>
 <section class="panel">
     <h2>Жизненный цикл</h2>

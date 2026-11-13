@@ -31,6 +31,7 @@ from app.services.catalog import (
     ensure_can_edit,
     form_options,
     get_object,
+    list_object_versions,
     list_objects,
     record_access,
     update_object,
@@ -355,7 +356,11 @@ def object_details(
     return render_template(
         request,
         "objects/detail.html",
-        {"page_title": data_object.title, "data_object": data_object},
+        {
+            "page_title": data_object.title,
+            "data_object": data_object,
+            "versions": list_object_versions(session, data_object),
+        },
     )
 
 
@@ -513,9 +518,14 @@ def download_object(
     object_id: uuid.UUID,
 ) -> Response:
     data_object = object_or_404(session, object_id)
+    if data_object.stored_path is None or data_object.original_filename is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Для этого объекта файл не загружался.",
+        )
     try:
         content = storage.load(
-            data_object.stored_path or "", data_object.encryption_nonce
+            data_object.stored_path, data_object.encryption_nonce
         )
     except FileStorageError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.models.data_object import ObjectStatus, ObjectType, SourceType
+from app.models.import_job import ImportJobStatus, ImportSourceType
 from app.models.user import UserRole
 from app.security import get_csrf_token
 from app.services.catalog import (
@@ -35,6 +36,9 @@ ACTION_LABELS = {
     "object.updated": "Изменение объекта",
     "object.archived": "Архивация объекта",
     "object.restored": "Возврат объекта из архива",
+    "object.enriched": "Обогащение объекта через OpenAlex",
+    "import.started": "Запуск импорта",
+    "import.completed": "Завершение импорта",
 }
 OBJECT_TYPE_LABELS = {
     ObjectType.PREPRINT: "Препринт",
@@ -53,6 +57,17 @@ OBJECT_STATUS_LABELS = {
     ObjectStatus.ACTIVE: "Активен",
     ObjectStatus.ARCHIVED: "Архивирован",
     ObjectStatus.DELETED: "Удалён",
+}
+IMPORT_SOURCE_LABELS = {
+    ImportSourceType.ARXIV: "arXiv",
+    ImportSourceType.OPENALEX: "OpenAlex",
+}
+IMPORT_STATUS_LABELS = {
+    ImportJobStatus.PENDING: "Ожидает",
+    ImportJobStatus.RUNNING: "Выполняется",
+    ImportJobStatus.COMPLETED: "Завершено",
+    ImportJobStatus.COMPLETED_WITH_ERRORS: "Завершено с ошибками",
+    ImportJobStatus.FAILED: "Ошибка",
 }
 
 
@@ -75,6 +90,8 @@ templates.env.globals["action_labels"] = ACTION_LABELS
 templates.env.globals["object_type_labels"] = OBJECT_TYPE_LABELS
 templates.env.globals["source_type_labels"] = SOURCE_TYPE_LABELS
 templates.env.globals["object_status_labels"] = OBJECT_STATUS_LABELS
+templates.env.globals["import_source_labels"] = IMPORT_SOURCE_LABELS
+templates.env.globals["import_status_labels"] = IMPORT_STATUS_LABELS
 templates.env.globals["can_create_objects"] = can_create_objects
 templates.env.globals["can_edit_object"] = can_edit_object
 templates.env.globals["can_change_object_status"] = can_change_object_status
