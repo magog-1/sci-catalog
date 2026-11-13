@@ -1,6 +1,7 @@
 import enum
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -63,9 +64,13 @@ class DataObject(Base):
             name="ck_data_objects_not_derived_from_self",
         ),
         CheckConstraint(
-            "status != 'active' OR (stored_path IS NOT NULL "
-            "AND encryption_nonce IS NOT NULL)",
-            name="ck_data_objects_active_has_encrypted_file",
+            "status != 'active' OR "
+            "(stored_path IS NOT NULL AND encryption_nonce IS NOT NULL "
+            "AND original_filename IS NOT NULL AND mime_type IS NOT NULL "
+            "AND size_bytes IS NOT NULL AND sha256 IS NOT NULL) OR "
+            "(source_type != 'upload' AND external_id IS NOT NULL "
+            "AND stored_path IS NULL AND encryption_nonce IS NULL)",
+            name="ck_data_objects_active_has_file_or_external_id",
         ),
         Index(
             "uq_data_objects_current_version",
@@ -134,14 +139,19 @@ class DataObject(Base):
     tags: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
     )
-    original_filename: Mapped[str] = mapped_column(String(500), nullable=False)
+    original_filename: Mapped[str | None] = mapped_column(
+        String(500), nullable=True
+    )
     stored_path: Mapped[str | None] = mapped_column(Text, nullable=True)
-    mime_type: Mapped[str] = mapped_column(String(150), nullable=False)
-    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    mime_type: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     compressed_size_bytes: Mapped[int | None] = mapped_column(
         BigInteger, nullable=True
     )
-    sha256: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    source_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
     encryption_nonce: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     status: Mapped[ObjectStatus] = mapped_column(
         Enum(

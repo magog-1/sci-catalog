@@ -132,7 +132,8 @@
 | `mime_type` | VARCHAR(150) | MIME |
 | `size_bytes` | BIGINT | Исходный размер |
 | `compressed_size_bytes` | BIGINT, null | Оценка после сжатия |
-| `sha256` | CHAR(64), indexed | Хеш исходного содержимого |
+| `sha256` | CHAR(64), null, indexed | Хеш исходного содержимого; null без файла |
+| `source_metadata` | JSONB | Внешние идентификаторы arXiv/OpenAlex и сведения о location |
 | `encryption_nonce` | BYTEA, null | Уникальный nonce AES-GCM |
 | `status` | ENUM, indexed | `active`, `archived`, `deleted` |
 | `version_group_id` | UUID, indexed | Группа версий |
@@ -151,7 +152,7 @@
 - `version_number >= 1`;
 - не более одного `is_current=true` на `version_group_id` — частичный уникальный индекс;
 - `derived_from_id != id`;
-- для `active` обязательны владелец, отдел, категория и файл;
+- для `active` обязательны владелец, отдел и категория; ручная загрузка требует файл, а импортированный объект может содержать внешний идентификатор без файла;
 - для `deleted` `stored_path` очищается после удаления файла;
 - уникальность импорта: `(source_type, external_id)` только для внешних источников;
 - циклы `derived_from_id` проверяются в сервисном слое.
