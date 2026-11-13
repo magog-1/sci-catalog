@@ -145,6 +145,17 @@ def find_openalex_work(
         return parse_openalex_work(response)
 
     base_id, _ = split_arxiv_id(arxiv_external_id)
+    arxiv_doi = f"10.48550/arxiv.{base_id.lower()}"
+    try:
+        response = http_client.get_json(
+            f"{OPENALEX_API_URL}/doi:{quote(arxiv_doi, safe='')}",
+            params=params,
+        )
+    except SourceNotFoundError:
+        pass
+    else:
+        return parse_openalex_work(response)
+
     params = {
         "filter": f"locations.landing_page_url:https://arxiv.org/abs/{base_id}",
         "per-page": 2,

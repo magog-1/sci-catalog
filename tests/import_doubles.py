@@ -1,6 +1,6 @@
 from typing import Any
 
-from app.services.imports.client import SourceMimeError
+from app.services.imports.client import SourceMimeError, SourceNotFoundError
 
 PDF_CONTENT = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n"
 
@@ -89,6 +89,8 @@ class FakeExternalClient:
 
     def get_json(self, url: str, *, params: dict[str, Any] | None = None) -> Any:
         self.calls.append(("json", url))
+        if url not in self.json_responses and "/doi:10.48550%2Farxiv." in url:
+            raise SourceNotFoundError("Тестовый arXiv DOI не найден.")
         response = self.json_responses[url]
         if isinstance(response, Exception):
             raise response

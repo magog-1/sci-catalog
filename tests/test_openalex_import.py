@@ -8,7 +8,7 @@ from app.models.data_object import DataObject, SourceType
 from app.models.import_job import ImportJobStatus
 from app.models.user import User, UserRole
 from app.services.imports.arxiv_service import ARXIV_API_URL, run_arxiv_import
-from app.services.imports.openalex import OPENALEX_API_URL
+from app.services.imports.openalex import OPENALEX_API_URL, find_openalex_work
 from app.services.imports.openalex_service import run_openalex_enrichment
 from app.services.storage import FileStorage
 from tests.helpers import catalog_references, create_user
@@ -228,3 +228,22 @@ def test_alternative_pdf_error_keeps_enriched_metadata(
         updated = session.get(DataObject, original.id)
         assert updated.source_metadata["openalex_work_id"]
         assert session.scalar(select(func.count(DataObject.id))) == 1
+
+
+def test_arxiv_id_is_matched_through_datacite_doi() -> None:
+    fake = FakeExternalClient()
+    url = f"{OPENALEX_API_URL}/doi:10.48550%2Farxiv.1706.03762"
+    fake.json_responses[url] = openalex_work(
+        work_id="https://openalex.org/W2626778328",
+        doi="https://doi.org/10.48550/arxiv.1706.03762",
+    )
+
+    work = find_openalex_work(
+        fake,
+        doi=None,
+        arxiv_external_id="1706.03762v7",
+        mailto="",
+    )
+
+    assert work.work_id == "https://openalex.org/W2626778328"
+    assert fake.calls == [("json", url)]
