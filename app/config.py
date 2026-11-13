@@ -70,6 +70,23 @@ class StorageSettings(BaseSettings):
     max_upload_size_bytes: int = Field(default=100 * 1024 * 1024, ge=1)
 
 
+class ImportSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="IMPORT_", env_file=".env", extra="ignore"
+    )
+
+    user_agent: str = "SciCatalog/1.0 (scientific catalog course project)"
+    connect_timeout_seconds: float = Field(default=5, gt=0, le=30)
+    read_timeout_seconds: float = Field(default=30, gt=0, le=120)
+    max_attempts: int = Field(default=3, ge=1, le=5)
+    retry_delay_seconds: float = Field(default=1, ge=0, le=30)
+    request_delay_seconds: float = Field(default=3, ge=0, le=30)
+    ui_max_records: int = Field(default=25, ge=1, le=100)
+    max_records: int = Field(default=300, ge=1, le=1000)
+    max_files: int = Field(default=30, ge=1, le=1000)
+    openalex_mailto: str = Field(default="", validation_alias="OPENALEX_MAILTO")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -77,6 +94,7 @@ class Settings(BaseSettings):
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     elasticsearch: ElasticsearchSettings = Field(default_factory=ElasticsearchSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
+    imports: ImportSettings = Field(default_factory=ImportSettings)
 
 
 @lru_cache

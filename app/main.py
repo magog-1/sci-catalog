@@ -9,7 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import AppSettings
 from app.logging_config import configure_logging
-from app.routes import audit, auth, health, objects, pages, users
+from app.routes import audit, auth, health, imports, objects, pages, users
 from app.ui import render_template
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,7 @@ def create_app() -> FastAPI:
     application.include_router(auth.router)
     application.include_router(pages.router)
     application.include_router(objects.router)
+    application.include_router(imports.router)
     application.include_router(users.router)
     application.include_router(audit.router)
     application.include_router(health.router)

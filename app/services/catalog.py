@@ -62,6 +62,12 @@ def parse_string_list(value: str) -> list[str]:
     return [item.strip() for item in re.split(r"[,\n]", value) if item.strip()]
 
 
+def normalize_string_list(value: str | list[str]) -> list[str]:
+    if isinstance(value, str):
+        return parse_string_list(value)
+    return [item.strip() for item in value if item.strip()]
+
+
 def optional_text(value: str) -> str | None:
     return value.strip() or None
 
@@ -80,8 +86,9 @@ def validate_metadata(
     source_url: str,
     publication_date: str,
     language: str,
-    authors: str,
-    tags: str,
+    authors: str | list[str],
+    tags: str | list[str],
+    allow_inherited_owner: bool = False,
 ) -> dict[str, Any]:
     errors: dict[str, str] = {}
     normalized_title = title.strip()
@@ -115,7 +122,7 @@ def validate_metadata(
             errors["category_id"] = "Выбранная категория недоступна."
 
     owner = None
-    if actor.role == UserRole.OWNER:
+    if actor.role == UserRole.OWNER and not allow_inherited_owner:
         if owner_id and owner_id != str(actor.id):
             errors["owner_id"] = "Владельцем может быть назначен только вы."
         owner = actor
@@ -162,8 +169,8 @@ def validate_metadata(
         "source_url": optional_text(source_url),
         "publication_date": parsed_publication_date,
         "language": normalized_language,
-        "authors": parse_string_list(authors),
-        "tags": parse_string_list(tags),
+        "authors": normalize_string_list(authors),
+        "tags": normalize_string_list(tags),
     }
 
 
@@ -172,37 +179,68 @@ def create_object(
     storage: FileStorage,
     *,
     actor: User,
-    content: bytes,
-    filename: str,
+    content: bytes | None,
+    filename: str | None,
     ip_address: str | None,
-    **metadata_fields: str,
+    source_type: SourceType = SourceType.UPLOAD,
+    external_id: str | None = None,
+    source_metadata: dict[str, Any] | None = None,
+    version_group_id: uuid.UUID | None = None,
+    version_number: int = 1,
+    is_current: bool = True,
+    allow_inherited_owner: bool = False,
+    **metadata_fields: Any,
 ) -> DataObject:
     if actor.role not in {UserRole.OWNER, UserRole.STEWARD, UserRole.ADMIN}:
         raise ObjectPermissionError("У вас недостаточно прав для создания объекта.")
-    metadata = validate_metadata(session, actor=actor, **metadata_fields)
-    original_filename = normalize_filename(filename)
-    stored_file = storage.save(content)
+    if content is None and source_type == SourceType.UPLOAD:
+        raise CatalogServiceError("Для ручного создания объекта требуется файл.")
+    normalized_external_id = external_id.strip() if external_id else None
+    if content is None and not normalized_external_id:
+        raise CatalogServiceError(
+            "Для импортированного объекта без файла требуется внешний идентификатор."
+        )
+    if normalized_external_id is not None and len(normalized_external_id) > 255:
+        raise CatalogServiceError("Внешний идентификатор слишком длинный.")
+    if version_number < 1:
+        raise CatalogServiceError("Номер версии должен быть положительным.")
+    metadata = validate_metadata(
+        session,
+        actor=actor,
+        allow_inherited_owner=allow_inherited_owner,
+        **metadata_fields,
+    )
+    stored_file = None
+    original_filename = None
+    if content is not None:
+        original_filename = normalize_filename(filename or "")
+        stored_file = storage.save(content)
     data_object = DataObject(
         id=uuid.uuid4(),
         **metadata,
-        source_type=SourceType.UPLOAD,
+        source_type=source_type,
+        external_id=normalized_external_id,
+        source_metadata=source_metadata or {},
         original_filename=original_filename,
-        stored_path=stored_file.path,
-        mime_type=stored_file.mime_type,
-        size_bytes=stored_file.size_bytes,
-        compressed_size_bytes=stored_file.compressed_size_bytes,
-        sha256=stored_file.sha256,
-        encryption_nonce=stored_file.nonce,
+        stored_path=stored_file.path if stored_file else None,
+        mime_type=stored_file.mime_type if stored_file else None,
+        size_bytes=stored_file.size_bytes if stored_file else None,
+        compressed_size_bytes=(
+            stored_file.compressed_size_bytes if stored_file else None
+        ),
+        sha256=stored_file.sha256 if stored_file else None,
+        encryption_nonce=stored_file.nonce if stored_file else None,
         status=ObjectStatus.ACTIVE,
-        version_group_id=uuid.uuid4(),
-        version_number=1,
-        is_current=True,
+        version_group_id=version_group_id or uuid.uuid4(),
+        version_number=version_number,
+        is_current=is_current,
     )
     session.add(data_object)
     try:
         session.flush()
     except Exception:
-        storage.delete(stored_file.path)
+        if stored_file is not None:
+            storage.delete(stored_file.path)
         raise
     record_audit(
         session,
@@ -213,6 +251,8 @@ def create_object(
         details={
             "title": data_object.title,
             "object_type": data_object.object_type.value,
+            "source_type": data_object.source_type.value,
+            "external_id": data_object.external_id,
             "owner_id": str(data_object.owner_id),
             "size_bytes": data_object.size_bytes,
             "sha256": data_object.sha256,
@@ -231,6 +271,21 @@ def get_object(session: Session, object_id: uuid.UUID) -> DataObject | None:
             joinedload(DataObject.owner),
         )
         .where(DataObject.id == object_id, DataObject.status != ObjectStatus.DELETED)
+    )
+
+
+def list_object_versions(
+    session: Session, data_object: DataObject
+) -> list[DataObject]:
+    return list(
+        session.scalars(
+            select(DataObject)
+            .where(
+                DataObject.version_group_id == data_object.version_group_id,
+                DataObject.status != ObjectStatus.DELETED,
+            )
+            .order_by(DataObject.version_number, DataObject.id)
+        ).all()
     )
 
 

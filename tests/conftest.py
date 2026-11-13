@@ -104,8 +104,8 @@ def client(
     with session_factory() as session:
         session.execute(
             text(
-                "TRUNCATE TABLE access_events, data_objects, audit_logs, users, "
-                "departments, categories RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE access_events, data_objects, import_jobs, "
+                "audit_logs, users, departments, categories RESTART IDENTITY CASCADE"
             )
         )
         session.commit()

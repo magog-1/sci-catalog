@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Импорт</h1>
+        <p>Управляемая загрузка метаданных и публикаций из arXiv и OpenAlex.</p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+{% if can_create_objects(current_user) %}
+<section class="panel">
+    <h2>Импорт arXiv</h2>
+    <p class="muted">Укажите поисковый запрос (включая явный ID с версией) или одну категорию. Повтор существующей версии будет пропущен.</p>
+    <form method="post" action="/imports/arxiv" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label for="arxiv-query">Поисковый запрос или arXiv ID</label><input id="arxiv-query" name="query" maxlength="500" placeholder="cat:cs.CL или 2401.01234v2"></div>
+        <div class="field"><label for="arxiv-category">Категория arXiv</label><input id="arxiv-category" name="category" maxlength="100" placeholder="cs.CL"></div>
+        <div class="form-grid">
+            <div class="field"><label for="arxiv-limit">Максимум работ</label><input id="arxiv-limit" name="limit" type="number" min="1" max="{{ import_limits.ui_max_records }}" value="5" required></div>
+            <div class="field"><label for="arxiv-files">Максимум PDF</label><input id="arxiv-files" name="max_files" type="number" min="1" max="{{ import_limits.max_files }}" value="5" required></div>
+        </div>
+        <label><input type="checkbox" name="download_pdf" value="true"> Загружать PDF</label>
+        <label><input type="checkbox" name="include_previous_versions" value="true"> Загружать доступные предыдущие версии выбранных работ</label>
+        <label><input type="checkbox" name="confirm_download" value="true"> Подтверждаю загрузку выбранных файлов из внешнего источника</label>
+        <div class="form-actions"><button class="button" type="submit">Запустить импорт arXiv</button></div>
+    </form>
+</section>
+<section class="panel">
+    <h2>Обогащение OpenAlex</h2>
+    <p class="muted">Без списка UUID обрабатываются текущие объекты arXiv, начиная с последних. Заполненные вручную поля не перезаписываются.</p>
+    <form method="post" action="/imports/openalex" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label for="openalex-objects">UUID объектов arXiv (необязательно)</label><textarea id="openalex-objects" name="object_ids" rows="3" placeholder="UUID через пробел или запятую"></textarea></div>
+        <div class="form-grid">
+            <div class="field"><label for="openalex-limit">Максимум работ</label><input id="openalex-limit" name="limit" type="number" min="1" max="{{ import_limits.ui_max_records }}" value="5" required></div>
+            <div class="field"><label for="openalex-files">Максимум альтернативных PDF</label><input id="openalex-files" name="max_files" type="number" min="1" max="{{ import_limits.max_files }}" value="5" required></div>
+        </div>
+        <label><input type="checkbox" name="download_alternatives" value="true"> Загружать доступные альтернативные открытые версии</label>
+        <label><input type="checkbox" name="confirm_download" value="true"> Подтверждаю загрузку выбранных файлов из внешнего источника</label>
+        <div class="form-actions"><button class="button" type="submit">Запустить обогащение OpenAlex</button></div>
+    </form>
+</section>
+{% endif %}
+<section class="panel">
+    <div class="panel-heading"><h2>Задания</h2><span class="muted">Найдено: {{ total }}</span></div>
+    {% if jobs %}
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Источник</th><th>Статус</th><th>Инициатор</th><th>Создано</th><th>Всего</th><th>Успешно</th><th>Пропущено</th><th>Ошибки</th></tr></thead>
+        <tbody>{% for job in jobs %}<tr>
+            <td><a href="/imports/{{ job.id }}">{{ import_source_labels[job.source_type] }}</a></td>
+            <td>{{ import_status_labels[job.status] }}</td>
+            <td>{{ job.creator.full_name }}</td>
+            <td>{{ job.created_at | datetime }}</td>
+            <td>{{ job.total_count }}</td><td>{{ job.success_count }}</td><td>{{ job.skipped_count }}</td><td>{{ job.error_count }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">Заданий импорта пока нет.</p>{% endif %}
+    {% if total_pages > 1 %}<nav class="pagination" aria-label="Страницы заданий">{% if page > 1 %}<a href="/imports?page={{ page - 1 }}">Назад</a>{% endif %}<span>Страница {{ page }} из {{ total_pages }}</span>{% if page < total_pages %}<a href="/imports?page={{ page + 1 }}">Вперёд</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}
