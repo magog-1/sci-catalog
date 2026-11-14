@@ -10,7 +10,6 @@ from fastapi import (
     File,
     Form,
     HTTPException,
-    Query,
     Request,
     UploadFile,
     status,
@@ -24,7 +23,6 @@ from app.models.data_object import DataObject, ObjectStatus
 from app.models.user import User, UserRole
 from app.routes.auth import client_ip
 from app.services.catalog import (
-    CATALOG_PAGE_SIZE,
     CatalogServiceError,
     change_object_status,
     create_object,
@@ -32,9 +30,17 @@ from app.services.catalog import (
     form_options,
     get_object,
     list_object_versions,
-    list_objects,
     record_access,
     update_object,
+)
+from app.services.search import (
+    SearchParams,
+    SearchService,
+    SearchServiceError,
+    SearchValidationError,
+    get_search_service,
+    parse_search_params,
+    sync_objects_after_commit,
 )
 from app.services.storage import (
     FileStorage,
@@ -42,10 +48,16 @@ from app.services.storage import (
     UploadValidationError,
     get_file_storage,
 )
-from app.ui import render_template, set_flash
+from app.ui import (
+    OBJECT_TYPE_LABELS,
+    SOURCE_TYPE_LABELS,
+    render_template,
+    set_flash,
+)
 
 router = APIRouter(prefix="/objects", tags=["objects"])
 StorageDep = Annotated[FileStorage, Depends(get_file_storage)]
+SearchDep = Annotated[SearchService, Depends(get_search_service)]
 CreateUserDep = Annotated[
     User, Depends(require_roles(UserRole.OWNER, UserRole.STEWARD, UserRole.ADMIN))
 ]
@@ -147,36 +159,121 @@ def raise_service_http_error(exc: CatalogServiceError) -> None:
     raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
+def active_catalog_filters(
+    request: Request,
+    params: SearchParams,
+    labels: dict[str, dict[str, str]],
+) -> list[dict[str, str]]:
+    filters: list[dict[str, str]] = []
+
+    def add(key: str, label: str, value: str) -> None:
+        url = request.url.include_query_params(page=1).include_query_params(
+            **{key: ""}
+        )
+        filters.append({"label": label, "value": value, "url": str(url)})
+
+    if params.query:
+        add("q", "Запрос", params.query)
+    for key, label in (
+        ("department_id", "Отдел"),
+        ("category_id", "Категория"),
+        ("object_type", "Тип"),
+        ("owner_id", "Владелец"),
+        ("source_type", "Источник"),
+    ):
+        value = getattr(params, key)
+        if value:
+            add(key, label, labels[key].get(value, value))
+    if params.object_status != "active":
+        add(
+            "object_status",
+            "Статус",
+            {"archived": "Архивирован", "all": "Все"}.get(
+                params.object_status, params.object_status
+            ),
+        )
+    if params.publication_year:
+        add("publication_year", "Год", str(params.publication_year))
+    if params.is_current is not None:
+        add("is_current", "Версия", "Текущая" if params.is_current else "Не текущая")
+    if params.dark is not None:
+        add("dark", "Обращения", "Тёмный" if params.dark else "Недавние")
+    if params.retention:
+        add(
+            "retention",
+            "Retention",
+            "Истёк" if params.retention == "expired" else "Не истёк или не задан",
+        )
+    return filters
+
+
 @router.get("", response_class=HTMLResponse)
 def catalog(
     request: Request,
     session: SessionDep,
+    search: SearchDep,
     user: CurrentUserDep,
-    page: Annotated[int, Query(ge=1)] = 1,
-    object_status: str = "active",
 ) -> HTMLResponse:
     try:
-        selected_status = ObjectStatus(object_status)
-    except ValueError as exc:
+        params = parse_search_params(request.query_params)
+    except SearchValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректный статус."
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
-    if selected_status not in {ObjectStatus.ACTIVE, ObjectStatus.ARCHIVED}:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректный статус."
-        )
-    objects, total = list_objects(session, status=selected_status, page=page)
+    search_unavailable = False
+    try:
+        result = search.search(session, params)
+    except SearchServiceError:
+        result = None
+        search_unavailable = True
+    total = result.total if result else 0
+    options = form_options(session)
+    aggregation_labels = {
+        "departments": {str(item.id): item.name for item in options["departments"]},
+        "categories": {str(item.id): item.name for item in options["categories"]},
+        "object_types": {
+            value.value: label for value, label in OBJECT_TYPE_LABELS.items()
+        },
+        "owner_id": {str(item.id): item.full_name for item in options["owners"]},
+        "sources": {value.value: label for value, label in SOURCE_TYPE_LABELS.items()},
+        "publication_years": {},
+    }
+    aggregation_labels["department_id"] = aggregation_labels["departments"]
+    aggregation_labels["category_id"] = aggregation_labels["categories"]
+    aggregation_labels["object_type"] = aggregation_labels["object_types"]
+    aggregation_labels["source_type"] = aggregation_labels["sources"]
     return render_template(
         request,
         "objects/list.html",
         {
             "page_title": "Каталог",
-            "objects": objects,
-            "selected_status": selected_status,
+            "objects": result.objects if result else [],
+            "selected_status": params.object_status,
             "total": total,
-            "page": page,
-            "total_pages": max(1, math.ceil(total / CATALOG_PAGE_SIZE)),
+            "page": params.page,
+            "total_pages": max(1, math.ceil(total / params.page_size)),
+            "params": params,
+            "aggregations": result.aggregations if result else {},
+            "aggregation_titles": {
+                "departments": "Отделы",
+                "categories": "Категории",
+                "object_types": "Типы",
+                "sources": "Источники",
+                "publication_years": "Годы публикации",
+            },
+            "aggregation_labels": aggregation_labels,
+            "active_filters": active_catalog_filters(
+                request, params, aggregation_labels
+            ),
+            "stale_hits": result.stale_hits if result else 0,
+            "search_unavailable": search_unavailable,
+            **options,
         },
+        status_code=(
+            status.HTTP_503_SERVICE_UNAVAILABLE
+            if search_unavailable
+            else status.HTTP_200_OK
+        ),
     )
 
 
@@ -204,6 +301,7 @@ def create_object_action(
     request: Request,
     session: SessionDep,
     storage: StorageDep,
+    search: SearchDep,
     actor: CreateUserDep,
     title: Annotated[str, Form()],
     description: Annotated[str, Form()],
@@ -331,7 +429,15 @@ def create_object_action(
         *completed_submissions[-19:],
         submission_token,
     ]
-    set_flash(request, "Объект создан, файл сохранён в зашифрованном виде.")
+    if sync_objects_after_commit(session, search, [data_object.id]):
+        set_flash(request, "Объект создан, файл сохранён в зашифрованном виде.")
+    else:
+        set_flash(
+            request,
+            "Объект сохранён, но поисковый индекс временно не обновлён. "
+            "Администратору следует выполнить полную переиндексацию.",
+            category="error",
+        )
     return RedirectResponse(
         f"/objects/{data_object.id}", status_code=status.HTTP_303_SEE_OTHER
     )
@@ -341,6 +447,7 @@ def create_object_action(
 def object_details(
     request: Request,
     session: SessionDep,
+    search: SearchDep,
     user: CurrentUserDep,
     object_id: uuid.UUID,
 ) -> HTMLResponse:
@@ -353,6 +460,12 @@ def object_details(
         ip_address=client_ip(request),
     )
     session.commit()
+    if not sync_objects_after_commit(session, search, [data_object.id]):
+        set_flash(
+            request,
+            "Сведения сохранены, но поисковый индекс временно не обновлён.",
+            category="error",
+        )
     return render_template(
         request,
         "objects/detail.html",
@@ -394,6 +507,7 @@ def edit_object_page(
 def edit_object_action(
     request: Request,
     session: SessionDep,
+    search: SearchDep,
     actor: CurrentUserDep,
     object_id: uuid.UUID,
     title: Annotated[str, Form()],
@@ -447,10 +561,28 @@ def edit_object_action(
             field_errors=exc.field_errors,
             status_code=exc.status_code,
         )
-    set_flash(request, "Метаданные объекта сохранены. Файл не изменён.")
+    set_catalog_sync_flash(
+        request,
+        "Метаданные объекта сохранены. Файл не изменён.",
+        sync_objects_after_commit(session, search, [data_object.id]),
+    )
     return RedirectResponse(
         f"/objects/{data_object.id}", status_code=status.HTTP_303_SEE_OTHER
     )
+
+
+def set_catalog_sync_flash(
+    request: Request, success_message: str, synchronized: bool
+) -> None:
+    if synchronized:
+        set_flash(request, success_message)
+    else:
+        set_flash(
+            request,
+            f"{success_message} Поисковый индекс временно не обновлён; "
+            "требуется полная переиндексация.",
+            category="error",
+        )
 
 
 @router.post(
@@ -459,6 +591,7 @@ def edit_object_action(
 def archive_object(
     request: Request,
     session: SessionDep,
+    search: SearchDep,
     actor: StatusUserDep,
     object_id: uuid.UUID,
 ) -> RedirectResponse:
@@ -475,7 +608,11 @@ def archive_object(
     except CatalogServiceError as exc:
         session.rollback()
         raise_service_http_error(exc)
-    set_flash(request, "Объект архивирован. Файл сохранён.")
+    set_catalog_sync_flash(
+        request,
+        "Объект архивирован. Файл сохранён.",
+        sync_objects_after_commit(session, search, [data_object.id]),
+    )
     return RedirectResponse(
         f"/objects/{data_object.id}", status_code=status.HTTP_303_SEE_OTHER
     )
@@ -487,6 +624,7 @@ def archive_object(
 def restore_object(
     request: Request,
     session: SessionDep,
+    search: SearchDep,
     actor: StatusUserDep,
     object_id: uuid.UUID,
 ) -> RedirectResponse:
@@ -503,7 +641,11 @@ def restore_object(
     except CatalogServiceError as exc:
         session.rollback()
         raise_service_http_error(exc)
-    set_flash(request, "Объект возвращён из архива.")
+    set_catalog_sync_flash(
+        request,
+        "Объект возвращён из архива.",
+        sync_objects_after_commit(session, search, [data_object.id]),
+    )
     return RedirectResponse(
         f"/objects/{data_object.id}", status_code=status.HTTP_303_SEE_OTHER
     )
@@ -514,6 +656,7 @@ def download_object(
     request: Request,
     session: SessionDep,
     storage: StorageDep,
+    search: SearchDep,
     user: CurrentUserDep,
     object_id: uuid.UUID,
 ) -> Response:
@@ -537,6 +680,7 @@ def download_object(
         ip_address=client_ip(request),
     )
     session.commit()
+    sync_objects_after_commit(session, search, [data_object.id])
     ascii_filename = (
         data_object.original_filename.encode("ascii", "ignore")
         .decode("ascii")

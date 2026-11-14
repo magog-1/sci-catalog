@@ -4,14 +4,146 @@
 <div class="page-heading">
     <div>
         <h1>Каталог</h1>
-        <p>Объекты научных данных и их файлы. Найдено: {{ total }}.</p>
+        {% if not search_unavailable %}<p>Найдено: {{ total }}. Поиск выполняется по метаданным.</p>{% endif %}
     </div>
     {% if can_create_objects(current_user) %}<a class="button" href="/objects/new">Создать объект</a>{% endif %}
 </div>
 <nav class="tabs" aria-label="Статус объектов">
-    <a href="/objects?object_status=active" {% if selected_status.value == "active" %}aria-current="page"{% endif %}>Активные</a>
-    <a href="/objects?object_status=archived" {% if selected_status.value == "archived" %}aria-current="page"{% endif %}>Архивные</a>
+    <a href="{{ request.url.include_query_params(object_status='active', page=1) }}" {% if selected_status == "active" %}aria-current="page"{% endif %}>Активные</a>
+    <a href="{{ request.url.include_query_params(object_status='archived', page=1) }}" {% if selected_status == "archived" %}aria-current="page"{% endif %}>Архивные</a>
+    <a href="{{ request.url.include_query_params(object_status='all', page=1) }}" {% if selected_status == "all" %}aria-current="page"{% endif %}>Все</a>
 </nav>
+<section class="panel search-panel" aria-labelledby="search-heading">
+    <h2 id="search-heading">Поиск и фильтры</h2>
+    <form method="get" action="/objects" class="catalog-search">
+        <div class="field search-query">
+            <label for="q">Название, автор, описание, тег, DOI или внешний ID</label>
+            <input id="q" type="search" name="q" value="{{ params.query }}" maxlength="500" placeholder="Например, машинное обучение">
+        </div>
+        <div class="filters catalog-filters">
+            <div class="field">
+                <label for="department_id">Отдел</label>
+                <select id="department_id" name="department_id">
+                    <option value="">Все отделы</option>
+                    {% for item in departments %}<option value="{{ item.id }}" {% if params.department_id == item.id|string %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="category_id">Категория</label>
+                <select id="category_id" name="category_id">
+                    <option value="">Все категории</option>
+                    {% for item in categories %}<option value="{{ item.id }}" {% if params.category_id == item.id|string %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="object_type">Тип</label>
+                <select id="object_type" name="object_type">
+                    <option value="">Все типы</option>
+                    {% for value, label in object_type_labels.items() %}<option value="{{ value.value }}" {% if params.object_type == value.value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="owner_id">Владелец</label>
+                <select id="owner_id" name="owner_id">
+                    <option value="">Все владельцы</option>
+                    {% for item in owners %}<option value="{{ item.id }}" {% if params.owner_id == item.id|string %}selected{% endif %}>{{ item.full_name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="source_type">Источник</label>
+                <select id="source_type" name="source_type">
+                    <option value="">Все источники</option>
+                    {% for value, label in source_type_labels.items() %}<option value="{{ value.value }}" {% if params.source_type == value.value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <input type="hidden" name="object_status" value="{{ params.object_status }}">
+            <div class="field">
+                <label for="publication_year">Год публикации</label>
+                <input id="publication_year" type="number" name="publication_year" min="1000" max="9999" value="{{ params.publication_year or '' }}">
+            </div>
+            <div class="field">
+                <label for="is_current">Версия</label>
+                <select id="is_current" name="is_current">
+                    <option value="">Все версии</option>
+                    <option value="true" {% if params.is_current == true %}selected{% endif %}>Только текущие</option>
+                    <option value="false" {% if params.is_current == false %}selected{% endif %}>Только не текущие</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="dark">Обращения</label>
+                <select id="dark" name="dark">
+                    <option value="">Все объекты</option>
+                    <option value="true" {% if params.dark == true %}selected{% endif %}>Тёмные (более 180 дней)</option>
+                    <option value="false" {% if params.dark == false %}selected{% endif %}>С недавними обращениями</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="retention">Срок хранения</label>
+                <select id="retention" name="retention">
+                    <option value="">Любой</option>
+                    <option value="expired" {% if params.retention == "expired" %}selected{% endif %}>Истёк</option>
+                    <option value="current" {% if params.retention == "current" %}selected{% endif %}>Не истёк или не задан</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="sort">Сортировка</label>
+                <select id="sort" name="sort">
+                    <option value="relevance" {% if params.sort == "relevance" %}selected{% endif %}>Релевантность / дата изменения</option>
+                    <option value="title" {% if params.sort == "title" %}selected{% endif %}>Название</option>
+                    <option value="publication_date" {% if params.sort == "publication_date" %}selected{% endif %}>Дата публикации</option>
+                    <option value="size_bytes" {% if params.sort == "size_bytes" %}selected{% endif %}>Размер</option>
+                    <option value="updated_at" {% if params.sort == "updated_at" %}selected{% endif %}>Дата изменения</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="direction">Порядок</label>
+                <select id="direction" name="direction">
+                    <option value="asc" {% if params.direction == "asc" %}selected{% endif %}>По возрастанию</option>
+                    <option value="desc" {% if params.direction == "desc" %}selected{% endif %}>По убыванию</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="page_size">На странице</label>
+                <select id="page_size" name="page_size">
+                    {% for size in [10, 20, 50] %}<option value="{{ size }}" {% if params.page_size == size %}selected{% endif %}>{{ size }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button class="button" type="submit">Найти</button>
+            <a class="button button-secondary" href="/objects">Сбросить</a>
+        </div>
+    </form>
+</section>
+{% if active_filters %}
+<div class="filter-chips" aria-label="Применённые фильтры">
+    {% for filter in active_filters %}<a class="filter-chip" href="{{ filter.url }}" title="Убрать фильтр">{{ filter.label }}: {{ filter.value }} <span aria-hidden="true">×</span><span class="visually-hidden">Убрать фильтр</span></a>{% endfor %}
+</div>
+{% endif %}
+{% if search_unavailable %}
+<section class="panel form-error" role="alert">
+    <h2>Поиск временно недоступен</h2>
+    <p>Объекты и файлы сохранены в PostgreSQL. Повторите запрос позже или обратитесь к администратору для полной переиндексации.</p>
+</section>
+{% else %}
+    {% if stale_hits %}<p class="form-error" role="status">Индекс содержит устаревшие ссылки. Выполните полную переиндексацию.</p>{% endif %}
+    {% if aggregations %}
+    <section class="panel" aria-labelledby="aggregation-heading">
+        <h2 id="aggregation-heading">Распределение результатов</h2>
+        <div class="aggregation-grid">
+            {% for key, title in aggregation_titles.items() %}
+            <div>
+                <h3>{{ title }}</h3>
+                {% if aggregations[key] %}
+                <ul class="aggregation-list">
+                    {% for bucket in aggregations[key] %}<li><span>{{ aggregation_labels[key].get(bucket.key, bucket.key) }}</span><strong>{{ bucket.count }}</strong></li>{% endfor %}
+                </ul>
+                {% else %}<p class="muted">Нет данных</p>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 <section class="panel">
     {% if objects %}
     <div class="table-wrapper">
@@ -35,8 +167,10 @@
     </div>
     {% else %}
     <div class="empty-state">
-        <p>{% if selected_status.value == "active" %}В каталоге пока нет активных объектов.{% else %}Архивных объектов нет.{% endif %}</p>
-        {% if selected_status.value == "active" and can_create_objects(current_user) %}<a class="button" href="/objects/new">Создать первый объект</a>{% endif %}
+        <h2>Ничего не найдено</h2>
+        <p>Измените запрос или сбросьте фильтры. Глубина пагинации ограничена 100 страницами.</p>
+        <a class="button button-secondary" href="/objects">Сбросить фильтры</a>
+        {% if selected_status == "active" and can_create_objects(current_user) %}<a class="button" href="/objects/new">Создать объект</a>{% endif %}
     </div>
     {% endif %}
     {% if total_pages > 1 %}
@@ -47,4 +181,5 @@
     </nav>
     {% endif %}
 </section>
+{% endif %}
 {% endblock %}
