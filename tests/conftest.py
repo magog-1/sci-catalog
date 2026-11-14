@@ -22,7 +22,9 @@ os.environ.setdefault(
 from app.config import DatabaseSettings, get_settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.services.search import get_search_service  # noqa: E402
 from app.services.storage import FileStorage, get_file_storage  # noqa: E402
+from tests.helpers import FakeSearchService  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -94,10 +96,18 @@ def file_storage(application: FastAPI, tmp_path: Path) -> Iterator[FileStorage]:
 
 
 @pytest.fixture
+def search_service(application: FastAPI) -> FakeSearchService:
+    service = FakeSearchService()
+    application.dependency_overrides[get_search_service] = lambda: service
+    return service
+
+
+@pytest.fixture
 def client(
     application: FastAPI,
     session_factory: sessionmaker[Session],
     file_storage: FileStorage,
+    search_service: FakeSearchService,
 ) -> Iterator[TestClient]:
     test_client: TestClient = application.state.test_client
     test_client.cookies.clear()

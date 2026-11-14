@@ -113,7 +113,9 @@ def finish_import_job(
 ) -> ImportJob:
     if failed:
         job.status = ImportJobStatus.FAILED
-    elif job.error_count:
+    elif job.error_count or any(
+        item.get("kind") == "error" for item in job.error_details
+    ):
         job.status = ImportJobStatus.COMPLETED_WITH_ERRORS
     else:
         job.status = ImportJobStatus.COMPLETED

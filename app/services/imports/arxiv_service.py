@@ -16,12 +16,14 @@ from app.services.imports.arxiv import ArxivWork, parse_arxiv_feed
 from app.services.imports.client import ExternalHttpClient, ExternalSourceError
 from app.services.imports.jobs import (
     ImportValidationError,
+    add_job_message,
     fail_import_job,
     finish_import_job,
     record_job_outcome,
     safe_error_message,
     start_import_job,
 )
+from app.services.search import SearchService, sync_objects_after_commit
 from app.services.storage import FileStorage
 
 ARXIV_API_URL = "https://export.arxiv.org/api/query"
@@ -131,7 +133,7 @@ def import_arxiv_version(
     download_pdf: bool,
     allow_file_download: bool,
     ip_address: str | None,
-) -> tuple[str, bool]:
+) -> tuple[str, bool, list[uuid.UUID]]:
     external_id = f"{work.base_id}v{version}"
     stored_path = None
     try:
@@ -143,7 +145,7 @@ def import_arxiv_version(
         )
         if existing is not None:
             session.commit()
-            return "skipped", False
+            return "skipped", False, []
         if download_pdf and not allow_file_download:
             raise ExternalSourceError("Достигнут лимит загружаемых PDF для задания.")
         content = None
@@ -163,10 +165,12 @@ def import_arxiv_version(
         is_current = not siblings or version > max(
             sibling.version_number for sibling in siblings
         )
+        changed_object_ids = []
         if is_current:
             for sibling in siblings:
                 if sibling.is_current:
                     sibling.is_current = False
+                    changed_object_ids.append(sibling.id)
             session.flush()
         version_group_id = (
             siblings[0].version_group_id if siblings else uuid.uuid4()
@@ -204,7 +208,8 @@ def import_arxiv_version(
         )
         stored_path = data_object.stored_path
         session.commit()
-        return "success", content is not None
+        changed_object_ids.append(data_object.id)
+        return "success", content is not None, changed_object_ids
     except Exception:
         session.rollback()
         if stored_path is not None:
@@ -216,6 +221,7 @@ def run_arxiv_import(
     session: Session,
     storage: FileStorage,
     http_client: ExternalHttpClient,
+    search: SearchService,
     *,
     actor: User,
     query: str = "",
@@ -268,6 +274,7 @@ def run_arxiv_import(
             session, job, outcome="error", record="entry", message=error
         )
     downloaded_files = 0
+    changed_object_ids: list[uuid.UUID] = []
     for work in feed.works[:limit]:
         versions = (
             list(range(1, work.version + 1))
@@ -276,7 +283,7 @@ def run_arxiv_import(
         )
         for version in versions:
             try:
-                outcome, downloaded = import_arxiv_version(
+                outcome, downloaded, changed_ids = import_arxiv_version(
                     session,
                     storage,
                     http_client,
@@ -288,6 +295,7 @@ def run_arxiv_import(
                     ip_address=ip_address,
                 )
                 downloaded_files += int(downloaded)
+                changed_object_ids.extend(changed_ids)
                 record_job_outcome(
                     session,
                     job,
@@ -307,4 +315,16 @@ def run_arxiv_import(
                     record=f"{work.base_id}v{version}",
                     message=safe_error_message(exc),
                 )
+    if not sync_objects_after_commit(
+        session, search, changed_object_ids, bulk_refresh=True
+    ):
+        add_job_message(
+            job,
+            record="search",
+            message=(
+                "Объекты сохранены в PostgreSQL, но поисковый индекс не обновлён. "
+                "Выполните полную переиндексацию."
+            ),
+        )
+        session.commit()
     return finish_import_job(session, job, actor=actor, ip_address=ip_address)

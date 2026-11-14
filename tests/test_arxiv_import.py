@@ -13,7 +13,7 @@ from app.services.imports.arxiv_service import (
     run_arxiv_import,
 )
 from app.services.storage import FileStorage
-from tests.helpers import catalog_references, create_user
+from tests.helpers import FakeSearchService, catalog_references, create_user
 from tests.import_doubles import (
     PDF_CONTENT,
     FakeExternalClient,
@@ -41,7 +41,7 @@ def run_import(
     options.setdefault("limit", 5)
     with factory() as session:
         return run_arxiv_import(
-            session, storage, fake, actor=actor, **options
+            session, storage, fake, FakeSearchService(), actor=actor, **options
         )
 
 
