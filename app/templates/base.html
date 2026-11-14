@@ -23,6 +23,7 @@
             <a href="/account" {% if page_title == "Учётная запись" %}aria-current="page"{% endif %}>Учётная запись</a>
             {% if current_user.role.value == "admin" %}
             <a href="/admin/users" {% if page_title in ["Пользователи", "Создание пользователя", "Редактирование пользователя"] %}aria-current="page"{% endif %}>Пользователи</a>
+            <a href="/admin/search" {% if page_title == "Поисковый индекс" %}aria-current="page"{% endif %}>Поисковый индекс</a>
             {% endif %}
             {% if current_user.role.value in ["admin", "auditor"] %}
             <a href="/admin/audit" {% if page_title == "Аудит" %}aria-current="page"{% endif %}>Аудит</a>

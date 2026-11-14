@@ -39,6 +39,8 @@ ACTION_LABELS = {
     "object.enriched": "Обогащение объекта через OpenAlex",
     "import.started": "Запуск импорта",
     "import.completed": "Завершение импорта",
+    "search.reindex_started": "Запуск полной переиндексации",
+    "search.reindex_finished": "Результат полной переиндексации",
 }
 OBJECT_TYPE_LABELS = {
     ObjectType.PREPRINT: "Препринт",
