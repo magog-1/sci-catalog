@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, date, datetime
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -9,6 +10,8 @@ from app.models.department import Department
 from app.models.user import User, UserRole
 from app.services.search import (
     INDEX_SETTINGS,
+    SearchService,
+    SearchServiceError,
     SearchValidationError,
     build_search_body,
     data_object_to_document,
@@ -167,3 +170,21 @@ def test_sort_and_pagination_are_bounded() -> None:
     assert body["from"] == 20
     assert body["size"] == 10
     assert body["sort"][0] == {"title.raw": {"order": "asc", "missing": "_last"}}
+
+
+def test_failed_reindex_keeps_previous_alias(monkeypatch) -> None:
+    client = MagicMock()
+    client.indices.exists_alias.return_value = True
+    client.indices.get_alias.return_value = {"data_objects_v1": {}}
+    client.count.return_value = {"count": 1}
+    monkeypatch.setattr(
+        "app.services.search.service.load_search_objects", lambda session: []
+    )
+    service = SearchService(client)
+
+    with pytest.raises(SearchServiceError):
+        service.reindex_all(MagicMock())
+
+    client.indices.update_aliases.assert_not_called()
+    deleted_index = client.indices.delete.call_args.kwargs["index"]
+    assert deleted_index.startswith("data_objects_v1_")

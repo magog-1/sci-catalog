@@ -11,7 +11,7 @@ from app.models.department import Department
 from app.models.user import User, UserRole
 from app.security import hash_password
 from app.services.catalog import create_object
-from app.services.search import SearchParams, SearchResult
+from app.services.search import ReindexResult, SearchParams, SearchResult
 from app.services.storage import FileStorage
 from scripts.seed_catalog import seed_catalog
 
@@ -122,6 +122,10 @@ class FakeSearchService:
         self.indexed_ids.extend(item.id for item in data_objects)
         self.bulk_calls += 1
         return len(data_objects)
+
+    def reindex_all(self, session: Session) -> ReindexResult:
+        object_count = session.scalar(select(func.count(DataObject.id))) or 0
+        return ReindexResult(object_count, 0.0, "fake_data_objects_v1")
 
     def search(self, session: Session, params: SearchParams) -> SearchResult:
         filters = []
