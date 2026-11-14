@@ -11,7 +11,7 @@ from app.services.imports.arxiv_service import ARXIV_API_URL, run_arxiv_import
 from app.services.imports.openalex import OPENALEX_API_URL, find_openalex_work
 from app.services.imports.openalex_service import run_openalex_enrichment
 from app.services.storage import FileStorage
-from tests.helpers import catalog_references, create_user
+from tests.helpers import FakeSearchService, catalog_references, create_user
 from tests.import_doubles import (
     PDF_CONTENT,
     FakeExternalClient,
@@ -41,6 +41,7 @@ def create_arxiv_object(
             session,
             storage,
             fake,
+            FakeSearchService(),
             actor=actor,
             query="2401.01234v1",
             limit=1,
@@ -62,6 +63,7 @@ def enrich(
             session,
             storage,
             fake,
+            FakeSearchService(),
             actor=actor,
             object_ids=[object_id],
             limit=1,

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Поисковый индекс</h1>
+        <p>Полное восстановление Elasticsearch из PostgreSQL через версионированный индекс и alias.</p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+{% if result %}
+<section class="panel" aria-labelledby="reindex-result">
+    <h2 id="reindex-result">Переиндексация завершена</h2>
+    <dl class="details-list">
+        <div><dt>Проиндексировано объектов</dt><dd>{{ result.object_count }}</dd></div>
+        <div><dt>Длительность</dt><dd>{{ "%.3f"|format(result.duration_seconds) }} с</dd></div>
+        <div><dt>Новый индекс</dt><dd class="breakable">{{ result.index_name }}</dd></div>
+    </dl>
+</section>
+{% endif %}
+<section class="panel">
+    <h2>Полная переиндексация</h2>
+    <p>Сервис создаст новый индекс, проверит количество документов и только затем атомарно переключит стабильный alias <code>data_objects</code>. При ошибке прежний alias останется рабочим.</p>
+    <form method="post" action="/admin/search/reindex" data-confirm="Запустить полную переиндексацию из PostgreSQL?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field confirmation-field">
+            <label><input type="checkbox" name="confirm" value="true" required> Подтверждаю полную переиндексацию</label>
+        </div>
+        <div class="form-actions"><button class="button" type="submit">Переиндексировать каталог</button></div>
+    </form>
+</section>
+{% endblock %}

@@ -13,6 +13,7 @@ from app.services.catalog import create_object, normalize_doi
 from app.services.imports.client import ExternalHttpClient
 from app.services.imports.jobs import (
     ImportValidationError,
+    add_job_message,
     fail_import_job,
     finish_import_job,
     record_job_outcome,
@@ -24,6 +25,7 @@ from app.services.imports.openalex import (
     OpenAlexWork,
     find_openalex_work,
 )
+from app.services.search import SearchService, sync_objects_after_commit
 from app.services.storage import FileStorage
 
 
@@ -114,9 +116,9 @@ def import_alternative(
     work: OpenAlexWork,
     actor: User,
     ip_address: str | None,
-) -> str:
+) -> tuple[str, uuid.UUID | None]:
     if work.pdf_location is None:
-        return "skipped"
+        return "skipped", None
     external_id = alternative_external_id(work)
     stored_path = None
     try:
@@ -128,7 +130,7 @@ def import_alternative(
         )
         if existing is not None:
             session.commit()
-            return "skipped"
+            return "skipped", None
         content = http_client.download_pdf(
             work.pdf_location.pdf_url, max_bytes=storage.max_upload_size_bytes
         )
@@ -171,7 +173,7 @@ def import_alternative(
         )
         stored_path = data_object.stored_path
         session.commit()
-        return "success"
+        return "success", data_object.id
     except Exception:
         session.rollback()
         if stored_path is not None:
@@ -187,6 +189,7 @@ def run_openalex_enrichment(
     session: Session,
     storage: FileStorage,
     http_client: ExternalHttpClient,
+    search: SearchService,
     *,
     actor: User,
     object_ids: list[uuid.UUID] | None = None,
@@ -229,6 +232,7 @@ def run_openalex_enrichment(
         )
 
     downloaded_files = 0
+    changed_object_ids: list[uuid.UUID] = []
     for selected in objects:
         work = None
         try:
@@ -269,6 +273,8 @@ def run_openalex_enrichment(
                 ip_address=ip_address,
             )
             session.commit()
+            if changed:
+                changed_object_ids.append(original.id)
             record_job_outcome(
                 session,
                 job,
@@ -311,7 +317,7 @@ def run_openalex_enrichment(
             original = session.get(DataObject, selected.id)
             if original is None:
                 raise ImportValidationError("Исходный объект больше недоступен.")
-            outcome = import_alternative(
+            outcome, alternative_id = import_alternative(
                 session,
                 storage,
                 http_client,
@@ -321,6 +327,8 @@ def run_openalex_enrichment(
                 ip_address=ip_address,
             )
             downloaded_files += int(outcome == "success")
+            if alternative_id is not None:
+                changed_object_ids.append(alternative_id)
             record_job_outcome(
                 session,
                 job,
@@ -343,4 +351,16 @@ def run_openalex_enrichment(
                     f"{safe_error_message(exc)}"
                 ),
             )
+    if not sync_objects_after_commit(
+        session, search, changed_object_ids, bulk_refresh=True
+    ):
+        add_job_message(
+            job,
+            record="search",
+            message=(
+                "Объекты сохранены в PostgreSQL, но поисковый индекс не обновлён. "
+                "Выполните полную переиндексацию."
+            ),
+        )
+        session.commit()
     return finish_import_job(session, job, actor=actor, ip_address=ip_address)

@@ -21,6 +21,7 @@ from app.services.imports.jobs import (
     list_import_jobs,
 )
 from app.services.imports.openalex_service import run_openalex_enrichment
+from app.services.search import SearchService, get_search_service
 from app.services.storage import FileStorage, get_file_storage
 from app.ui import render_template
 
@@ -30,6 +31,7 @@ ImportUserDep = Annotated[
 ]
 StorageDep = Annotated[FileStorage, Depends(get_file_storage)]
 ExternalClientDep = Annotated[ExternalHttpClient, Depends(get_external_http_client)]
+SearchDep = Annotated[SearchService, Depends(get_search_service)]
 
 
 def render_import_list(
@@ -86,6 +88,7 @@ def start_arxiv_import(
     session: SessionDep,
     storage: StorageDep,
     http_client: ExternalClientDep,
+    search: SearchDep,
     actor: ImportUserDep,
     query: Annotated[str, Form()] = "",
     category: Annotated[str, Form()] = "",
@@ -105,6 +108,7 @@ def start_arxiv_import(
             session,
             storage,
             http_client,
+            search,
             actor=actor,
             query=query,
             category=category,
@@ -153,6 +157,7 @@ def start_openalex_enrichment(
     session: SessionDep,
     storage: StorageDep,
     http_client: ExternalClientDep,
+    search: SearchDep,
     actor: ImportUserDep,
     object_ids: Annotated[str, Form()] = "",
     limit: Annotated[int, Form()] = 25,
@@ -170,6 +175,7 @@ def start_openalex_enrichment(
             session,
             storage,
             http_client,
+            search,
             actor=actor,
             object_ids=parse_object_ids(object_ids),
             limit=limit,

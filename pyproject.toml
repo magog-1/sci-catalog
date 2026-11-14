@@ -2,6 +2,9 @@
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+markers = [
+    "integration: тесты с локальным Elasticsearch",
+]
 
 [tool.ruff]
 target-version = "py311"

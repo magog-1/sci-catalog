@@ -9,6 +9,7 @@ from app.services.imports.arxiv_service import run_arxiv_import
 from app.services.imports.client import ExternalHttpClient
 from app.services.imports.jobs import ImportValidationError
 from app.services.imports.openalex_service import run_openalex_enrichment
+from app.services.search import get_search_service
 from app.services.storage import get_file_storage
 
 
@@ -53,6 +54,7 @@ def main() -> None:
                     session,
                     get_file_storage(),
                     http_client,
+                    get_search_service(),
                     actor=actor,
                     query=args.query or "",
                     category=args.category or "",
@@ -69,6 +71,7 @@ def main() -> None:
                     session,
                     get_file_storage(),
                     http_client,
+                    get_search_service(),
                     actor=actor,
                     limit=args.limit,
                     max_files=args.max_files,

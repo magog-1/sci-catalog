@@ -1,15 +1,17 @@
 import re
+import uuid
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, joinedload, sessionmaker
 
 from app.models.category import Category
-from app.models.data_object import DataObject
+from app.models.data_object import DataObject, ObjectStatus
 from app.models.department import Department
 from app.models.user import User, UserRole
 from app.security import hash_password
 from app.services.catalog import create_object
+from app.services.search import ReindexResult, SearchParams, SearchResult
 from app.services.storage import FileStorage
 from scripts.seed_catalog import seed_catalog
 
@@ -104,3 +106,52 @@ def create_catalog_object(
                 tags="тест, наука",
             )
         return data_object
+
+
+class FakeSearchService:
+    def __init__(self) -> None:
+        self.indexed_ids: list[uuid.UUID] = []
+        self.bulk_calls = 0
+
+    def index_object(self, data_object: DataObject, **kwargs: object) -> None:
+        self.indexed_ids.append(data_object.id)
+
+    def index_objects(
+        self, data_objects: list[DataObject], **kwargs: object
+    ) -> int:
+        self.indexed_ids.extend(item.id for item in data_objects)
+        self.bulk_calls += 1
+        return len(data_objects)
+
+    def reindex_all(self, session: Session) -> ReindexResult:
+        object_count = session.scalar(select(func.count(DataObject.id))) or 0
+        return ReindexResult(object_count, 0.0, "fake_data_objects_v1")
+
+    def search(self, session: Session, params: SearchParams) -> SearchResult:
+        filters = []
+        if params.object_status != "all":
+            filters.append(DataObject.status == ObjectStatus(params.object_status))
+        total = session.scalar(select(func.count(DataObject.id)).where(*filters)) or 0
+        objects = session.scalars(
+            select(DataObject)
+            .options(
+                joinedload(DataObject.department),
+                joinedload(DataObject.category),
+                joinedload(DataObject.owner),
+            )
+            .where(*filters)
+            .order_by(DataObject.updated_at.desc(), DataObject.id)
+            .offset((params.page - 1) * params.page_size)
+            .limit(params.page_size)
+        ).all()
+        return SearchResult(
+            objects=list(objects),
+            total=total,
+            aggregations={
+                "departments": [],
+                "categories": [],
+                "object_types": [],
+                "sources": [],
+                "publication_years": [],
+            },
+        )

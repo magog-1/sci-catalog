@@ -45,5 +45,5 @@ jobs:
           python -m pip install -r requirements-dev.txt
       - name: Run Ruff
         run: ruff check app tests scripts
-      - name: Run tests
-        run: pytest
+      - name: Run unit and PostgreSQL integration tests
+        run: pytest -m "not integration"
