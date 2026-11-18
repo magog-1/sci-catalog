@@ -166,7 +166,7 @@
 | `candidate_id` | UUID FK | Второй объект |
 | `match_type` | ENUM | `sha256`, `doi`, `fuzzy_title` |
 | `score` | NUMERIC(5,4) | 1.0 для точного совпадения, иначе сходство |
-| `status` | ENUM | `detected`, `confirmed`, `rejected`, `resolved` |
+| `status` | ENUM | `detected`, `confirmed`, `rejected` |
 | `golden_record_id` | UUID FK, null | Основная запись |
 | `reviewed_by` | UUID FK users, null | Проверивший |
 | `reviewed_at` | TIMESTAMPTZ, null | Время решения |
