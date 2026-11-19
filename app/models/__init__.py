@@ -6,6 +6,7 @@ from app.models.data_object import DataObject, ObjectStatus, ObjectType, SourceT
 from app.models.department import Department
 from app.models.duplicate import DuplicateLink, DuplicateMatchType, DuplicateStatus
 from app.models.import_job import ImportJob, ImportJobStatus, ImportSourceType
+from app.models.lineage import LineageEvent, LineageEventType
 from app.models.quality import (
     QualityResult,
     QualityResultStatus,
@@ -28,6 +29,8 @@ __all__ = [
     "ImportJob",
     "ImportJobStatus",
     "ImportSourceType",
+    "LineageEvent",
+    "LineageEventType",
     "ObjectStatus",
     "ObjectType",
     "QualityResult",

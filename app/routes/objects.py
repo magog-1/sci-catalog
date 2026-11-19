@@ -35,6 +35,7 @@ from app.services.catalog import (
 )
 from app.services.duplicates import list_object_duplicate_links
 from app.services.governance import run_automatic_governance_analysis
+from app.services.lineage import object_lineage
 from app.services.quality import (
     can_check_quality,
     list_latest_object_results,
@@ -142,17 +143,21 @@ def render_object_form(
     error: str | None = None,
     field_errors: dict[str, str] | None = None,
     submission_token: str = "",
+    form_action: str = "",
+    page_title: str = "",
+    source_object: DataObject | None = None,
     status_code: int = status.HTTP_200_OK,
 ) -> HTMLResponse:
     return render_template(
         request,
         "objects/form.html",
         {
-            "page_title": (
-                "Редактирование объекта" if edited_object else "Создание объекта"
-            ),
+            "page_title": page_title
+            or ("Редактирование объекта" if edited_object else "Создание объекта"),
             "edited_object": edited_object,
             "form": form,
+            "form_action": form_action,
+            "source_object": source_object,
             "error": error,
             "field_errors": field_errors or {},
             "submission_token": submission_token,
@@ -496,6 +501,7 @@ def object_details(
             "quality_history": list_object_quality_history(session, data_object),
             "duplicate_links": list_object_duplicate_links(session, data_object),
             "can_check_quality": can_check_quality,
+            **object_lineage(session, data_object),
         },
     )
 

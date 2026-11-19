@@ -36,6 +36,8 @@ ACTION_LABELS = {
     "object.updated": "Изменение объекта",
     "object.archived": "Архивация объекта",
     "object.restored": "Возврат объекта из архива",
+    "object.version_created": "Создание новой версии",
+    "object.derived_created": "Создание производного объекта",
     "object.enriched": "Обогащение объекта через OpenAlex",
     "quality.checked": "Проверка качества объекта",
     "quality.batch_started": "Запуск массовой проверки качества",

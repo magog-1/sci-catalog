@@ -102,8 +102,16 @@
     </table></div>
     {% else %}<p class="empty-state">Связанных кандидатов в дубликаты нет.</p>{% endif %}
 </section>
-<section class="panel">
-    <h2>Версии</h2>
+<section class="panel" id="lineage">
+    <div class="panel-heading">
+        <h2>Версии и lineage</h2>
+        {% if data_object.status.value == "active" and can_edit_object(current_user, data_object) %}
+        <div class="form-actions">
+            <a class="button button-secondary" href="/objects/{{ data_object.id }}/versions/new">Загрузить новую версию</a>
+            <a class="button button-secondary" href="/objects/{{ data_object.id }}/derive">Создать производный объект</a>
+        </div>
+        {% endif %}
+    </div>
     <p>Текущий объект: версия {{ data_object.version_number }}. {% if data_object.is_current %}Текущая версия группы.{% else %}Не текущая версия группы.{% endif %}</p>
     <div class="table-wrapper"><table>
         <thead><tr><th>Версия</th><th>Внешний идентификатор</th><th>Состояние</th><th>Файл</th></tr></thead>
@@ -114,6 +122,27 @@
             <td>{% if version.stored_path %}<a href="/objects/{{ version.id }}/download">Скачать</a>{% else %}Не загружен{% endif %}</td>
         </tr>{% endfor %}</tbody>
     </table></div>
+    <div class="lineage-lists">
+        <div>
+            <h3>Исходный объект</h3>
+            {% if parent %}<p><a href="/objects/{{ parent.id }}">{{ parent.title }}</a> · v{{ parent.version_number }}</p>{% else %}<p class="muted">Нет исходного производного объекта.</p>{% endif %}
+            <p>Источник данных: {{ source_type_labels[data_object.source_type] }}{% if data_object.external_id %} · <span class="breakable">{{ data_object.external_id }}</span>{% endif %}</p>
+        </div>
+        <div>
+            <h3>Прямые производные объекты</h3>
+            {% if derivatives %}<ul>{% for derived in derivatives %}<li><a href="/objects/{{ derived.id }}">{{ derived.title }}</a> · v{{ derived.version_number }}</li>{% endfor %}</ul>{% else %}<p class="muted">Прямых производных объектов нет.</p>{% endif %}
+        </div>
+    </div>
+    <h3>Последние события lineage</h3>
+    {% if events %}<div class="table-wrapper"><table>
+        <thead><tr><th>Время</th><th>Тип</th><th>Описание</th><th>Инициатор</th></tr></thead>
+        <tbody>{% for event in events %}<tr>
+            <td>{{ event.created_at | datetime }}</td>
+            <td>{{ {"imported": "Импорт", "versioned": "Новая версия", "derived": "Производный", "transformed": "Преобразование"}[event.event_type.value] }}</td>
+            <td>{{ event.description }}</td>
+            <td>{{ event.actor.full_name if event.actor else "Система" }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="empty-state">События для этого объекта ещё не записаны. Текущие версии и производные связи показаны выше.</p>{% endif %}
 </section>
 <section class="panel">
     <h2>Жизненный цикл</h2>

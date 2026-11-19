@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Загрузить новую версию</h1>
+        <p><a href="/objects/{{ data_object.id }}">{{ data_object.title }}</a> · текущая выбранная версия v{{ data_object.version_number }}</p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<form class="object-form" method="post" enctype="multipart/form-data" action="/objects/{{ data_object.id }}/versions/new">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <section class="panel">
+        <h2>Новая версия</h2>
+        <p>Прежний объект и его файл сохранятся. Новый объект получит следующий номер в группе версий и станет текущим.</p>
+        <div class="form-grid">
+            <div class="field field-wide">
+                <label for="description">Описание новой версии</label>
+                <textarea id="description" name="description" rows="6">{{ description }}</textarea>
+            </div>
+            <div class="field field-wide">
+                <label for="file">Файл новой версии *</label>
+                <input id="file" type="file" name="file" required accept=".pdf,.zip,.txt,application/pdf,application/zip,text/plain">
+                <small>PDF, ZIP или текст UTF-8. Файл сохраняется через существующее зашифрованное хранилище.</small>
+            </div>
+        </div>
+    </section>
+    <div class="form-actions">
+        <button class="button" type="submit">Загрузить новую версию</button>
+        <a class="button button-secondary" href="/objects/{{ data_object.id }}">Отмена</a>
+    </div>
+</form>
+{% endblock %}
