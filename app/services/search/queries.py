@@ -5,8 +5,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.models.data_object import ObjectStatus, ObjectType, SourceType
+from app.services.lifecycle import DARK_DAYS
 
-DARK_DAYS = 180
 PAGE_SIZES = {10, 20, 50}
 MAX_PAGE = 100
 SORTS = {"relevance", "title", "publication_date", "size_bytes", "updated_at"}

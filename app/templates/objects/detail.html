@@ -152,6 +152,17 @@
         <div><dt>Последнее обращение</dt><dd>{{ data_object.last_access_at | datetime }}</dd></div>
         <div><dt>Срок хранения</dt><dd>{{ data_object.retention_until | date }}</dd></div>
     </dl>
+    {% if can_change_retention(current_user, data_object) %}
+    <form class="retention-form" method="post" action="/objects/{{ data_object.id }}/retention">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+            <label for="retention_until">Срок хранения (включительно)</label>
+            <input id="retention_until" type="date" name="retention_until" value="{{ data_object.retention_until or '' }}">
+            <small>Оставьте пустым, чтобы убрать срок. Истечение срока только добавляет объект на вкладку «Retention истёк».</small>
+        </div>
+        <button class="button button-secondary" type="submit">Сохранить retention</button>
+    </form>
+    {% endif %}
 </section>
 {% if can_change_object_status(current_user) %}
 <section class="panel">

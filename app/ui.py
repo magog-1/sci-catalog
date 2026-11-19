@@ -15,6 +15,7 @@ from app.services.catalog import (
     can_create_objects,
     can_edit_object,
 )
+from app.services.lifecycle import can_change_retention
 
 ROLE_LABELS = {
     UserRole.OWNER: "Владелец",
@@ -38,6 +39,7 @@ ACTION_LABELS = {
     "object.restored": "Возврат объекта из архива",
     "object.version_created": "Создание новой версии",
     "object.derived_created": "Создание производного объекта",
+    "object.retention_updated": "Изменение срока хранения",
     "object.enriched": "Обогащение объекта через OpenAlex",
     "quality.checked": "Проверка качества объекта",
     "quality.batch_started": "Запуск массовой проверки качества",
@@ -105,6 +107,7 @@ templates.env.globals["import_status_labels"] = IMPORT_STATUS_LABELS
 templates.env.globals["can_create_objects"] = can_create_objects
 templates.env.globals["can_edit_object"] = can_edit_object
 templates.env.globals["can_change_object_status"] = can_change_object_status
+templates.env.globals["can_change_retention"] = can_change_retention
 templates.env.filters["datetime"] = lambda value: (
     value.strftime("%d.%m.%Y %H:%M UTC") if isinstance(value, datetime) else "—"
 )

@@ -1,6 +1,6 @@
 import re
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -242,6 +242,11 @@ def create_object(
         is_current=is_current,
         derived_from_id=derived_from_id,
     )
+    category = session.get(Category, data_object.category_id)
+    if category is not None and category.retention_days is not None:
+        data_object.retention_until = date.today() + timedelta(
+            days=category.retention_days
+        )
     session.add(data_object)
     try:
         session.flush()

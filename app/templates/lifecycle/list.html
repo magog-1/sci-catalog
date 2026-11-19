@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Жизненный цикл данных</h1>
+        <p>Списки для ручных решений. Истёкший retention не вызывает автоматическую архивацию или удаление.</p>
+    </div>
+</div>
+<nav class="tabs" aria-label="Категории жизненного цикла">
+    <a href="/lifecycle?tab=dark" {% if selected_tab == "dark" %}aria-current="page"{% endif %}>Тёмные ({{ result.counts.dark }})</a>
+    <a href="/lifecycle?tab=expired" {% if selected_tab == "expired" %}aria-current="page"{% endif %}>Retention истёк ({{ result.counts.expired }})</a>
+    <a href="/lifecycle?tab=archived" {% if selected_tab == "archived" %}aria-current="page"{% endif %}>Архив ({{ result.counts.archived }})</a>
+    <a href="/lifecycle?tab=deleted" {% if selected_tab == "deleted" %}aria-current="page"{% endif %}>Удалённые ({{ result.counts.deleted }})</a>
+</nav>
+<section class="panel">
+    {% if selected_tab == "dark" %}<p>Активные объекты без обращений более 180 дней. Отсчёт идёт от последнего обращения, а при его отсутствии — от создания.</p>{% endif %}
+    {% if selected_tab == "expired" %}<p>Активные объекты, у которых <code>retention_until</code> меньше текущей даты. Выберите решение вручную в карточке объекта.</p>{% endif %}
+    {% if selected_tab == "archived" %}<p>Файлы архивных объектов сохраняются. Просмотр и возврат из архива выполняются в карточке.</p>{% endif %}
+    {% if selected_tab == "deleted" %}<p>Tombstone сохраняет метаданные и историю, но файл из управляемого хранилища приложения удалён. Скачивание и изменение недоступны.</p>{% endif %}
+    {% if result.objects %}
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Название</th><th>Владелец</th><th>Версия</th><th>Размер</th><th>Последнее обращение</th><th>Retention</th><th>Статус</th></tr></thead>
+        <tbody>{% for object in result.objects %}<tr>
+            <td class="object-title"><a href="/objects/{{ object.id }}">{{ object.title }}</a><small>{{ source_type_labels[object.source_type] }}</small></td>
+            <td>{{ object.owner.full_name }}</td>
+            <td>v{{ object.version_number }}{% if object.is_current %} · текущая{% endif %}</td>
+            <td>{{ object.size_bytes | filesize }}</td>
+            <td>{{ object.last_access_at | datetime }}</td>
+            <td>{{ object.retention_until | date }}</td>
+            <td><span class="badge">{{ object_status_labels[object.status] }}</span></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">В этой категории объектов нет.</p>{% endif %}
+    {% if total_pages > 1 %}<nav class="pagination" aria-label="Страницы жизненного цикла">
+        {% if result.page > 1 %}<a class="button button-secondary" href="{{ request.url.include_query_params(page=result.page-1) }}">Назад</a>{% endif %}
+        <span>Страница {{ result.page }} из {{ total_pages }}</span>
+        {% if result.page < total_pages %}<a class="button button-secondary" href="{{ request.url.include_query_params(page=result.page+1) }}">Вперёд</a>{% endif %}
+    </nav>{% endif %}
+</section>
+{% endblock %}
