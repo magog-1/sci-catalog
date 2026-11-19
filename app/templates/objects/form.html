@@ -91,7 +91,7 @@
         <h2>Файл</h2>
         {% if edited_object %}
         <p>{{ edited_object.original_filename }} · {{ edited_object.size_bytes | filesize }}</p>
-        <p class="muted">Замена файла и создание новой версии не входят в текущий этап.</p>
+        <p class="muted">Чтобы изменить файл, используйте действие «Загрузить новую версию» в карточке объекта.</p>
         {% else %}
         <div class="field">
             <label for="file">Файл *</label>
