@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.models.data_object import DataObject, SourceType
 from app.models.import_job import ImportJobStatus
+from app.models.quality import QualityResult
 from app.models.user import User, UserRole
 from app.services.imports.arxiv_service import (
     ARXIV_API_URL,
@@ -75,6 +76,11 @@ def test_arxiv_pdf_uses_encrypted_storage_and_repeat_preserves_manual_edits(
         assert data_object.source_type == SourceType.ARXIV
         assert data_object.sha256 == hashlib.sha256(PDF_CONTENT).hexdigest()
         assert data_object.authors == ["Иванов, И. И."]
+        assert session.scalar(
+            select(func.count(QualityResult.id)).where(
+                QualityResult.object_id == data_object.id
+            )
+        ) == 5
         original_path = data_object.stored_path
         encrypted = (file_storage.root / original_path).read_bytes()
         assert PDF_CONTENT not in encrypted

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Очередь дедупликации</h1>
+        <p>Найдено: {{ total }}. Совпадения никогда не объединяют, не архивируют и не удаляют объекты автоматически.</p>
+    </div>
+    {% if current_user.role.value in ["steward", "admin"] %}
+    <form method="post" action="/duplicates/scan">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button" type="submit">Найти дубликаты</button>
+    </form>
+    {% endif %}
+</div>
+<section class="panel">
+    <form class="filters duplicate-filters" method="get" action="/duplicates">
+        <div class="field">
+            <label for="status_filter">Статус</label>
+            <select id="status_filter" name="status_filter">
+                {% for value, label in status_labels.items() %}<option value="{{ value.value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="match_type">Тип совпадения</label>
+            <select id="match_type" name="match_type">
+                <option value="">Все типы</option>
+                {% for value, label in match_type_labels.items() %}<option value="{{ value.value }}" {% if selected_match_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-actions"><button class="button button-secondary" type="submit">Применить</button></div>
+    </form>
+</section>
+{% if links %}
+{% for link in links %}
+<section class="panel duplicate-card">
+    <div class="panel-heading">
+        <div>
+            <h2>{{ match_type_labels[link.match_type] }} · {{ "%.2f" | format(link.score * 100) }}%</h2>
+            <span class="badge">{{ status_labels[link.status] }}</span>
+        </div>
+        <span class="muted">Обнаружено: {{ link.created_at | datetime }}</span>
+    </div>
+    <div class="duplicate-comparison">
+        {% for data_object in [link.data_object, link.candidate] %}
+        <article class="duplicate-object">
+            <h3><a href="/objects/{{ data_object.id }}">{{ data_object.title }}</a></h3>
+            <dl class="details-list">
+                <div><dt>Источник</dt><dd>{{ source_type_labels[data_object.source_type] }}</dd></div>
+                <div><dt>DOI</dt><dd class="breakable">{{ data_object.doi or "—" }}</dd></div>
+                <div><dt>Размер</dt><dd>{{ data_object.size_bytes | filesize }}</dd></div>
+                <div><dt>Дата публикации</dt><dd>{{ data_object.publication_date | date }}</dd></div>
+            </dl>
+            {% if current_user.role.value in ["steward", "admin"] and link.status.value == "detected" %}
+            <form method="post" action="/duplicates/{{ link.id }}/decision">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="decision" value="confirmed">
+                <input type="hidden" name="golden_record_id" value="{{ data_object.id }}">
+                <button class="button button-secondary" type="submit">Подтвердить и выбрать golden record</button>
+            </form>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+    {% if current_user.role.value in ["steward", "admin"] and link.status.value == "detected" %}
+    <form method="post" action="/duplicates/{{ link.id }}/decision" class="duplicate-decision">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="decision" value="rejected">
+        <button class="button button-secondary" type="submit">Отклонить совпадение</button>
+    </form>
+    {% elif link.golden_record_id %}
+    <p>Golden record: <a href="/objects/{{ link.golden_record_id }}">{{ link.data_object.title if link.golden_record_id == link.object_id else link.candidate.title }}</a></p>
+    {% endif %}
+    {% if link.reviewer %}<p class="muted">Решение: {{ link.reviewer.full_name }}, {{ link.reviewed_at | datetime }}</p>{% endif %}
+</section>
+{% endfor %}
+{% else %}<section class="panel"><p class="empty-state">Пар с выбранными фильтрами нет.</p></section>{% endif %}
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="Страницы дубликатов">
+    {% if page > 1 %}<a href="/duplicates?page={{ page - 1 }}&status_filter={{ selected_status.value }}&match_type={{ selected_match_type.value if selected_match_type else '' }}">Назад</a>{% endif %}
+    <span>Страница {{ page }} из {{ total_pages }}</span>
+    {% if page < total_pages %}<a href="/duplicates?page={{ page + 1 }}&status_filter={{ selected_status.value }}&match_type={{ selected_match_type.value if selected_match_type else '' }}">Вперёд</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
