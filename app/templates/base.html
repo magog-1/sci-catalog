@@ -23,6 +23,7 @@
             <a href="/quality" {% if page_title == "Качество данных" %}aria-current="page"{% endif %}>Качество</a>
             <a href="/duplicates" {% if page_title == "Дубликаты" %}aria-current="page"{% endif %}>Дубликаты</a>
             <a href="/lifecycle" {% if page_title == "Жизненный цикл" %}aria-current="page"{% endif %}>Жизненный цикл</a>
+            <a href="/data-dictionary" {% if page_title == "Словарь данных" %}aria-current="page"{% endif %}>Словарь данных</a>
             <a href="/account" {% if page_title == "Учётная запись" %}aria-current="page"{% endif %}>Учётная запись</a>
             {% if current_user.role.value == "admin" %}
             <a href="/admin/users" {% if page_title in ["Пользователи", "Создание пользователя", "Редактирование пользователя"] %}aria-current="page"{% endif %}>Пользователи</a>
