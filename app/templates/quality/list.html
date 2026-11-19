@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Качество данных</h1>
+        <p>Пять фиксированных бинарных проверок. История результатов сохраняется.</p>
+    </div>
+    {% if current_user.role.value != "auditor" %}
+    <form method="post" action="/quality/run">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button" type="submit">Проверить {{ "мои объекты" if current_user.role.value == "owner" else "активные объекты" }}</button>
+    </form>
+    {% endif %}
+</div>
+<div class="stats-grid quality-stats">
+    <div class="stat-card"><span>Активные правила</span><strong>{{ summary.rules | length }}</strong></div>
+    <div class="stat-card"><span>Проверенные объекты</span><strong>{{ summary.checked_objects }} / {{ summary.active_objects }}</strong></div>
+    <div class="stat-card"><span>Ошибки последних проверок</span><strong>{{ summary.failed_results }}</strong></div>
+    <div class="stat-card"><span>Покрытие</span><strong>{{ "%.1f" | format(summary.coverage * 100) }}%</strong></div>
+</div>
+<section class="panel">
+    <div class="panel-heading">
+        <h2>Результаты по правилам</h2>
+        <span class="muted">Последняя проверка: {{ summary.last_checked_at | datetime }}</span>
+    </div>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Правило</th><th>Смысл</th><th>Проверено</th><th>Ошибки</th></tr></thead>
+        <tbody>{% for rule in summary.rules %}<tr>
+            <td><strong>{{ rule.name }}</strong><br><code>{{ rule.code }}</code></td>
+            <td>{{ rule.description }}</td>
+            <td>{{ summary.rule_stats[rule.id].checked }}</td>
+            <td>{{ summary.rule_stats[rule.id].failed }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Объекты с ошибками</h2>
+    {% if summary.failing_objects %}
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Название</th><th>Владелец</th><th>Действие</th></tr></thead>
+        <tbody>{% for data_object in summary.failing_objects %}<tr>
+            <td class="object-title"><a href="/objects/{{ data_object.id }}">{{ data_object.title }}</a></td>
+            <td>{{ data_object.owner.full_name }}</td>
+            <td><a href="/objects/{{ data_object.id }}#quality">Открыть результаты</a></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">По последним результатам ошибок нет или проверки ещё не запускались.</p>{% endif %}
+</section>
+{% endblock %}

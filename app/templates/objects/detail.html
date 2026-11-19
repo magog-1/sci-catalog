@@ -46,6 +46,62 @@
     </dl>
     {% else %}<p class="empty-state">PDF не загружался. Доступны метаданные и ссылка на внешний источник.</p>{% endif %}
 </section>
+<section class="panel" id="quality">
+    <div class="panel-heading">
+        <h2>Качество данных</h2>
+        {% if can_check_quality(current_user, data_object) %}
+        <form method="post" action="/quality/objects/{{ data_object.id }}/check">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button button-secondary" type="submit">Повторить проверку</button>
+        </form>
+        {% endif %}
+    </div>
+    {% if quality_results %}
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Правило</th><th>Результат</th><th>Причина</th><th>Проверено</th></tr></thead>
+        <tbody>{% for result in quality_results %}<tr>
+            <td>{{ result.rule.name }}</td>
+            <td><span class="badge">{{ "Пройдено" if result.status.value == "pass" else "Ошибка" }}</span></td>
+            <td>{{ result.details or "—" }}</td>
+            <td>{{ result.checked_at | datetime }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">Проверки ещё не запускались.</p>{% endif %}
+    {% if quality_history %}
+    <details class="quality-history">
+        <summary>История проверок</summary>
+        <div class="table-wrapper"><table>
+            <thead><tr><th>Время</th><th>Правило</th><th>Результат</th><th>Причина</th></tr></thead>
+            <tbody>{% for result in quality_history %}<tr>
+                <td>{{ result.checked_at | datetime }}</td>
+                <td>{{ result.rule.name }}</td>
+                <td>{{ "Пройдено" if result.status.value == "pass" else "Ошибка" }}</td>
+                <td>{{ result.details or "—" }}</td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+    </details>
+    {% endif %}
+</section>
+<section class="panel" id="duplicates">
+    <div class="panel-heading">
+        <h2>Связанные дубликаты</h2>
+        <a href="/duplicates">Открыть очередь</a>
+    </div>
+    {% if duplicate_links %}
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Другой объект</th><th>Тип</th><th>Сходство</th><th>Статус</th><th>Golden record</th></tr></thead>
+        <tbody>{% for link in duplicate_links %}
+        {% set other = link.candidate if link.object_id == data_object.id else link.data_object %}
+        <tr>
+            <td class="object-title"><a href="/objects/{{ other.id }}">{{ other.title }}</a></td>
+            <td>{{ {"sha256": "SHA-256", "doi": "DOI", "fuzzy_title": "Похожее название"}[link.match_type.value] }}</td>
+            <td>{{ "%.2f" | format(link.score * 100) }}%</td>
+            <td>{{ {"detected": "Ожидает решения", "confirmed": "Подтверждён", "rejected": "Отклонён"}[link.status.value] }}</td>
+            <td>{% if link.golden_record_id %}<a href="/objects/{{ link.golden_record_id }}">Выбран</a>{% else %}—{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">Связанных кандидатов в дубликаты нет.</p>{% endif %}
+</section>
 <section class="panel">
     <h2>Версии</h2>
     <p>Текущий объект: версия {{ data_object.version_number }}. {% if data_object.is_current %}Текущая версия группы.{% else %}Не текущая версия группы.{% endif %}</p>

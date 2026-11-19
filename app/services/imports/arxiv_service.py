@@ -12,6 +12,7 @@ from app.models.department import Department
 from app.models.import_job import ImportJob, ImportSourceType
 from app.models.user import User
 from app.services.catalog import create_object
+from app.services.governance import run_automatic_governance_analysis
 from app.services.imports.arxiv import ArxivWork, parse_arxiv_feed
 from app.services.imports.client import ExternalHttpClient, ExternalSourceError
 from app.services.imports.jobs import (
@@ -307,6 +308,21 @@ def run_arxiv_import(
                         else None
                     ),
                 )
+                if outcome == "success" and not run_automatic_governance_analysis(
+                    session,
+                    object_id=changed_ids[-1],
+                    actor=actor,
+                    ip_address=ip_address,
+                ):
+                    add_job_message(
+                        job,
+                        record=f"{work.base_id}v{version}",
+                        message=(
+                            "Объект сохранён, но проверка качества или анализ "
+                            "дубликатов не завершились."
+                        ),
+                    )
+                    session.commit()
             except Exception as exc:
                 record_job_outcome(
                     session,

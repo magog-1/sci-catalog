@@ -15,7 +15,9 @@ from app.services.audit import record_audit
 from app.services.storage import FileStorage
 
 CATALOG_PAGE_SIZE = 20
-DOI_PREFIX = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
+DOI_PREFIX = re.compile(
+    r"^(?:https?://(?:dx\.)?doi\.org/|doi\.org/|doi:\s*)", re.IGNORECASE
+)
 
 
 class CatalogServiceError(ValueError):

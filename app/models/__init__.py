@@ -4,7 +4,14 @@ from app.models.base import Base
 from app.models.category import Category
 from app.models.data_object import DataObject, ObjectStatus, ObjectType, SourceType
 from app.models.department import Department
+from app.models.duplicate import DuplicateLink, DuplicateMatchType, DuplicateStatus
 from app.models.import_job import ImportJob, ImportJobStatus, ImportSourceType
+from app.models.quality import (
+    QualityResult,
+    QualityResultStatus,
+    QualityRule,
+    QualityRuleType,
+)
 from app.models.user import User, UserRole
 
 __all__ = [
@@ -15,11 +22,18 @@ __all__ = [
     "Category",
     "DataObject",
     "Department",
+    "DuplicateLink",
+    "DuplicateMatchType",
+    "DuplicateStatus",
     "ImportJob",
     "ImportJobStatus",
     "ImportSourceType",
     "ObjectStatus",
     "ObjectType",
+    "QualityResult",
+    "QualityResultStatus",
+    "QualityRule",
+    "QualityRuleType",
     "SourceType",
     "User",
     "UserRole",
