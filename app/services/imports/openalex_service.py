@@ -10,6 +10,7 @@ from app.models.import_job import ImportJob, ImportSourceType
 from app.models.user import User
 from app.services.audit import record_audit
 from app.services.catalog import create_object, normalize_doi
+from app.services.governance import run_automatic_governance_analysis
 from app.services.imports.client import ExternalHttpClient
 from app.services.imports.jobs import (
     ImportValidationError,
@@ -282,6 +283,21 @@ def run_openalex_enrichment(
                 record=selected.external_id or str(selected.id),
                 message=None if changed else "Дополняемые поля уже заполнены.",
             )
+            if changed and not run_automatic_governance_analysis(
+                session,
+                object_id=original.id,
+                actor=actor,
+                ip_address=ip_address,
+            ):
+                add_job_message(
+                    job,
+                    record=selected.external_id or str(selected.id),
+                    message=(
+                        "Метаданные сохранены, но проверка качества или анализ "
+                        "дубликатов не завершились."
+                    ),
+                )
+                session.commit()
         except Exception as exc:
             session.rollback()
             record_job_outcome(
@@ -340,6 +356,21 @@ def run_openalex_enrichment(
                     else None
                 ),
             )
+            if alternative_id is not None and not run_automatic_governance_analysis(
+                session,
+                object_id=alternative_id,
+                actor=actor,
+                ip_address=ip_address,
+            ):
+                add_job_message(
+                    job,
+                    record=work.work_id,
+                    message=(
+                        "Альтернативный объект сохранён, но проверка качества "
+                        "или анализ дубликатов не завершились."
+                    ),
+                )
+                session.commit()
         except Exception as exc:
             record_job_outcome(
                 session,

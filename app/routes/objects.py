@@ -33,6 +33,13 @@ from app.services.catalog import (
     record_access,
     update_object,
 )
+from app.services.duplicates import list_object_duplicate_links
+from app.services.governance import run_automatic_governance_analysis
+from app.services.quality import (
+    can_check_quality,
+    list_latest_object_results,
+    list_object_quality_history,
+)
 from app.services.search import (
     SearchParams,
     SearchService,
@@ -429,6 +436,18 @@ def create_object_action(
         *completed_submissions[-19:],
         submission_token,
     ]
+    if not run_automatic_governance_analysis(
+        session,
+        object_id=data_object.id,
+        actor=actor,
+        ip_address=client_ip(request),
+    ):
+        set_flash(
+            request,
+            "Объект сохранён, но проверка качества или анализ "
+            "дубликатов не завершились.",
+            category="error",
+        )
     if sync_objects_after_commit(session, search, [data_object.id]):
         set_flash(request, "Объект создан, файл сохранён в зашифрованном виде.")
     else:
@@ -473,6 +492,10 @@ def object_details(
             "page_title": data_object.title,
             "data_object": data_object,
             "versions": list_object_versions(session, data_object),
+            "quality_results": list_latest_object_results(session, data_object),
+            "quality_history": list_object_quality_history(session, data_object),
+            "duplicate_links": list_object_duplicate_links(session, data_object),
+            "can_check_quality": can_check_quality,
         },
     )
 
@@ -560,6 +583,18 @@ def edit_object_action(
             error=str(exc),
             field_errors=exc.field_errors,
             status_code=exc.status_code,
+        )
+    if not run_automatic_governance_analysis(
+        session,
+        object_id=data_object.id,
+        actor=actor,
+        ip_address=client_ip(request),
+    ):
+        set_flash(
+            request,
+            "Метаданные сохранены, но проверка качества или анализ "
+            "дубликатов не завершились.",
+            category="error",
         )
     set_catalog_sync_flash(
         request,
