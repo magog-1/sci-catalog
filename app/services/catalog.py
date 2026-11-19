@@ -282,16 +282,21 @@ def create_object(
     return data_object
 
 
-def get_object(session: Session, object_id: uuid.UUID) -> DataObject | None:
-    return session.scalar(
+def get_object(
+    session: Session, object_id: uuid.UUID, *, include_deleted: bool = False
+) -> DataObject | None:
+    statement = (
         select(DataObject)
         .options(
             joinedload(DataObject.department),
             joinedload(DataObject.category),
             joinedload(DataObject.owner),
         )
-        .where(DataObject.id == object_id, DataObject.status != ObjectStatus.DELETED)
+        .where(DataObject.id == object_id)
     )
+    if not include_deleted:
+        statement = statement.where(DataObject.status != ObjectStatus.DELETED)
+    return session.scalar(statement)
 
 
 def list_object_versions(
@@ -302,7 +307,6 @@ def list_object_versions(
             select(DataObject)
             .where(
                 DataObject.version_group_id == data_object.version_group_id,
-                DataObject.status != ObjectStatus.DELETED,
             )
             .order_by(DataObject.version_number, DataObject.id)
         ).all()

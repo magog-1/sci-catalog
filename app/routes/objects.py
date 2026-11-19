@@ -74,8 +74,10 @@ StatusUserDep = Annotated[
 ]
 
 
-def object_or_404(session: Session, object_id: uuid.UUID) -> DataObject:
-    data_object = get_object(session, object_id)
+def object_or_404(
+    session: Session, object_id: uuid.UUID, *, include_deleted: bool = False
+) -> DataObject:
+    data_object = get_object(session, object_id, include_deleted=include_deleted)
     if data_object is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return data_object
@@ -475,21 +477,22 @@ def object_details(
     user: CurrentUserDep,
     object_id: uuid.UUID,
 ) -> HTMLResponse:
-    data_object = object_or_404(session, object_id)
-    record_access(
-        session,
-        data_object=data_object,
-        user=user,
-        event_type=AccessEventType.VIEW,
-        ip_address=client_ip(request),
-    )
-    session.commit()
-    if not sync_objects_after_commit(session, search, [data_object.id]):
-        set_flash(
-            request,
-            "Сведения сохранены, но поисковый индекс временно не обновлён.",
-            category="error",
+    data_object = object_or_404(session, object_id, include_deleted=True)
+    if data_object.status != ObjectStatus.DELETED:
+        record_access(
+            session,
+            data_object=data_object,
+            user=user,
+            event_type=AccessEventType.VIEW,
+            ip_address=client_ip(request),
         )
+        session.commit()
+        if not sync_objects_after_commit(session, search, [data_object.id]):
+            set_flash(
+                request,
+                "Сведения сохранены, но поисковый индекс временно не обновлён.",
+                category="error",
+            )
     return render_template(
         request,
         "objects/detail.html",

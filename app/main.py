@@ -12,6 +12,7 @@ from app.logging_config import configure_logging
 from app.routes import (
     audit,
     auth,
+    deletion,
     duplicates,
     health,
     imports,
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
     application.include_router(auth.router)
     application.include_router(pages.router)
     application.include_router(objects.router)
+    application.include_router(deletion.router)
     application.include_router(lineage.router)
     application.include_router(lifecycle.router)
     application.include_router(quality.router)

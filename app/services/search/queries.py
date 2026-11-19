@@ -172,6 +172,10 @@ def build_filters(params: SearchParams, now: datetime) -> list[dict[str, Any]]:
             filters.append({"term": {key: value}})
     if params.object_status != "all":
         filters.append({"term": {"status": params.object_status}})
+    else:
+        filters.append(
+            {"bool": {"must_not": {"term": {"status": ObjectStatus.DELETED.value}}}}
+        )
     if params.publication_year is not None:
         filters.append(
             {

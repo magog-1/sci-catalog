@@ -17,6 +17,7 @@ from app.services.search.service import (
     SearchService,
     SearchServiceError,
     get_search_service,
+    sync_deletion_after_commit,
     sync_objects_after_commit,
 )
 
@@ -35,5 +36,6 @@ __all__ = [
     "get_search_service",
     "parse_search_params",
     "reindex_with_audit",
+    "sync_deletion_after_commit",
     "sync_objects_after_commit",
 ]

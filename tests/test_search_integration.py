@@ -430,3 +430,42 @@ def test_access_update_does_not_rebuild_index(
         assert document["_source"]["last_access_at"] is not None
         current_indices = set(search_backend.client.indices.get_alias(name=alias))
         assert current_indices == old_indices
+
+
+def test_http_deletion_removes_document_and_reindex_excludes_tombstone(
+    client: TestClient,
+    search_backend: SearchService,
+    session_factory: sessionmaker[Session],
+) -> None:
+    admin = create_user(session_factory, username="admin", role=UserRole.ADMIN)
+    with session_factory() as session:
+        data_object = make_object(
+            session,
+            admin,
+            title="Удаляемый поисковый объект",
+            external_id="2401.14v1",
+        )
+        search_backend.index_object(data_object)
+        assert find(search_backend, session, q="Удаляемый")
+    login(client, "admin")
+
+    response = client.post(
+        f"/objects/{data_object.id}/delete",
+        data={
+            "confirmation_title": data_object.title,
+            "csrf_token": get_csrf_token(client, "/account"),
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    with session_factory() as session:
+        assert not find(search_backend, session, q="Удаляемый")
+        assert not find(
+            search_backend, session, q="Удаляемый", object_status="all"
+        )
+        result = search_backend.reindex_all(session)
+        assert result.object_count == 0
+        assert not find(
+            search_backend, session, q="Удаляемый", object_status="all"
+        )

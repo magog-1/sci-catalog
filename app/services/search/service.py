@@ -299,3 +299,14 @@ def sync_objects_after_commit(
         )
         return False
     return True
+
+
+def sync_deletion_after_commit(search: SearchService, object_id: uuid.UUID) -> bool:
+    try:
+        search.delete_by_id(object_id)
+    except SearchServiceError:
+        logger.warning(
+            "Search deletion failed for object %s; PostgreSQL is unchanged", object_id
+        )
+        return False
+    return True
