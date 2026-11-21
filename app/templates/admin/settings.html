@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Настройки расчётов</h1>
+        <p>Единые параметры метрик и поиска fuzzy-дубликатов. Сохранённые снимки не пересчитываются.</p>
+    </div>
+</div>
+<section class="panel">
+    <p><strong>Стоимость и энергия — оценочный сценарий.</strong> Параметры устройства условные и не являются результатами измерений.</p>
+    {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="/admin/settings" class="object-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-grid">
+        {% for definition in definitions %}
+            <div class="field">
+                <label for="setting-{{ definition.form_name }}">{{ definition.label }}</label>
+                <input
+                    id="setting-{{ definition.form_name }}"
+                    name="{{ definition.form_name }}"
+                    type="number"
+                    value="{{ values[definition.key] }}"
+                    min="{{ definition.minimum }}"
+                    max="{{ definition.maximum }}"
+                    step="{{ 1 if definition.integer else 'any' }}"
+                    required
+                    {% if error %}aria-invalid="true"{% endif %}
+                >
+                <small>Единица: {{ definition.unit }}. Диапазон: {{ definition.minimum }}–{{ definition.maximum }}.</small>
+            </div>
+        {% endfor %}
+        </div>
+        <div class="form-actions"><button class="button" type="submit">Сохранить настройки</button></div>
+    </form>
+</section>
+{% endblock %}
