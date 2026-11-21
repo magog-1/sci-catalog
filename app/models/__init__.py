@@ -7,6 +7,7 @@ from app.models.department import Department
 from app.models.duplicate import DuplicateLink, DuplicateMatchType, DuplicateStatus
 from app.models.import_job import ImportJob, ImportJobStatus, ImportSourceType
 from app.models.lineage import LineageEvent, LineageEventType
+from app.models.metric import MetricScopeType, MetricSnapshot, SystemSetting
 from app.models.quality import (
     QualityResult,
     QualityResultStatus,
@@ -31,6 +32,8 @@ __all__ = [
     "ImportSourceType",
     "LineageEvent",
     "LineageEventType",
+    "MetricScopeType",
+    "MetricSnapshot",
     "ObjectStatus",
     "ObjectType",
     "QualityResult",
@@ -38,6 +41,7 @@ __all__ = [
     "QualityRule",
     "QualityRuleType",
     "SourceType",
+    "SystemSetting",
     "User",
     "UserRole",
 ]

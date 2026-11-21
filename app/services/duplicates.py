@@ -12,6 +12,7 @@ from app.models.data_object import DataObject, ObjectStatus
 from app.models.duplicate import DuplicateLink, DuplicateMatchType, DuplicateStatus
 from app.models.user import User, UserRole
 from app.services.audit import record_audit
+from app.services.metric_settings import get_fuzzy_title_threshold
 
 DUPLICATE_PAGE_SIZE = 25
 FUZZY_TITLE_THRESHOLD = 0.90
@@ -123,6 +124,7 @@ def scan_object_duplicates(
         ).all()
     }
     source_title = normalize_title(data_object.title)
+    fuzzy_title_threshold = get_fuzzy_title_threshold(session)
     matches: list[DuplicateLink] = []
     for candidate in active_objects:
         if data_object.sha256 and data_object.sha256 == candidate.sha256:
@@ -153,7 +155,7 @@ def scan_object_duplicates(
         candidate_title = normalize_title(candidate.title)
         if source_title and candidate_title:
             score = Levenshtein.normalized_similarity(source_title, candidate_title)
-            if score >= FUZZY_TITLE_THRESHOLD:
+            if score >= fuzzy_title_threshold:
                 link = save_candidate(
                     session,
                     first=data_object,

@@ -167,6 +167,7 @@ th { color: #34495a; background: #f7f9fb; white-space: nowrap; }
 
 .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
 .quality-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.metrics-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stat-card { display: grid; gap: 0.6rem; padding: 1.4rem; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
 .stat-card > span { color: var(--muted); }
 .stat-card strong { font-size: clamp(1.5rem, 3vw, 2rem); overflow-wrap: anywhere; }

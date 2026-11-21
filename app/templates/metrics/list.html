@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Метрики каталога</h1>
+        <p>Модель 1.0. Только сохранённые снимки; стоимость и энергия являются оценочным сценарием.</p>
+    </div>
+    {% if current_user.role.value in ["steward", "admin"] %}
+    <form method="post" action="/metrics/snapshots">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="scope_type" value="{{ selected_scope_type.value }}">
+        {% if selected_scope_id %}<input type="hidden" name="scope_id" value="{{ selected_scope_id }}">{% endif %}
+        <button class="button" type="submit">Рассчитать снимок</button>
+    </form>
+    {% endif %}
+</div>
+<section class="panel">
+    <form method="get" action="/metrics" class="filters">
+        <div class="field">
+            <label for="metrics-scope">Область</label>
+            <select id="metrics-scope" name="scope_selector" onchange="this.form.scope_type.value = this.value === 'system' ? 'system' : 'department'; this.form.scope_id.value = this.value === 'system' ? '' : this.value;">
+                <option value="system" {% if selected_scope_type.value == "system" %}selected{% endif %}>Система в целом</option>
+                {% for department in departments %}<option value="{{ department.id }}" {% if selected_scope_id == department.id %}selected{% endif %}>{{ department.name }}</option>{% endfor %}
+            </select>
+            <input type="hidden" name="scope_type" value="{{ selected_scope_type.value }}">
+            <input type="hidden" name="scope_id" value="{{ selected_scope_id or '' }}">
+        </div>
+        <div class="form-actions"><button class="button button-secondary" type="submit">Показать</button></div>
+    </form>
+    <noscript><p class="muted">Для выбора отдела без JavaScript используйте ссылки ниже.</p></noscript>
+    <div class="filter-chips">
+        <a class="filter-chip" href="/metrics">Система</a>
+        {% for department in departments %}<a class="filter-chip" href="/metrics?scope_type=department&amp;scope_id={{ department.id }}">{{ department.name }}</a>{% endfor %}
+    </div>
+</section>
+{% if snapshot %}
+{% set raw = snapshot.metrics.raw %}
+{% set normalized = snapshot.metrics.normalized %}
+{% set integral = snapshot.metrics.integral %}
+<div class="panel-heading">
+    <div>
+        <h2>{{ selected_department.name if selected_department else "Система в целом" }}</h2>
+        <span class="muted">Рассчитано: {{ snapshot.calculated_at | datetime }}; дата оценки: {{ snapshot.parameters.evaluation_date }}</span>
+    </div>
+</div>
+{% if raw.object_count == 0 %}
+<div class="form-error" role="status"><strong>Нет данных для интегральной оценки.</strong> В выбранной области нет активных объектов; высокая экологичность не присваивается.</div>
+{% elif normalized.quality is none %}
+<div class="form-error" role="status"><strong>Нет результатов проверок качества.</strong> Токсичность и экологичность не рассчитываются до появления последних результатов. <a href="/quality">Перейти к проверкам</a>.</div>
+{% endif %}
+<div class="stats-grid metrics-stats">
+    <div class="stat-card"><span>Токсичность T</span><strong>{{ normalized_value(integral.toxicity, 4) }}</strong></div>
+    <div class="stat-card"><span>Экологичность E</span><strong>{{ normalized_value(integral.eco_score, 4) }}</strong></div>
+    <div class="stat-card"><span>Шкала Харингтона</span><strong>{{ integral.harrington_level or "Нет данных" }}</strong></div>
+    <div class="stat-card"><span>Активные объекты</span><strong>{{ raw.object_count }}</strong></div>
+    <div class="stat-card"><span>Общий объём</span><strong>{{ raw.total_bytes | filesize }}</strong></div>
+    <div class="stat-card"><span>Покрытие качеством</span><strong>{{ normalized_value(snapshot.metrics.coverage.quality * 100, 1) }}%</strong></div>
+</div>
+<section class="panel">
+    <h2>Нормированные компоненты</h2>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Группа</th><th>Значение</th><th>Вес</th></tr></thead>
+        <tbody>
+            <tr><td>Объём Tvol</td><td>{{ normalized_value(normalized.volume, 6) }}</td><td>0,25</td></tr>
+            <tr><td>Избыточность Tred</td><td>{{ normalized_value(normalized.redundancy, 6) }}</td><td>0,25</td></tr>
+            <tr><td>Актуальность Tact</td><td>{{ normalized_value(normalized.relevance, 6) }}</td><td>0,25</td></tr>
+            <tr><td>Качество Tq</td><td>{{ normalized_value(normalized.quality, 6) }}</td><td>0,25</td></tr>
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Объём и избыточность</h2>
+    <div class="table-wrapper"><table>
+        <tbody>
+            <tr><th>Байты</th><td>{{ raw.total_bytes }}</td><th>ГБ / ТБ</th><td>{{ normalized_value(raw.total_gb, 6) }} / {{ normalized_value(raw.total_tb, 9) }}</td></tr>
+            <tr><th>Средний размер</th><td>{{ raw.average_size_bytes | filesize }}</td><th>Абсолютный / относительный прирост</th><td>{{ raw.growth_absolute_bytes | filesize }} / {{ normalized_value(raw.growth_relative, 6) }}</td></tr>
+            <tr><th>Объединённая избыточность</th><td>{{ raw.redundant_object_count }} объектов; {{ raw.redundant_bytes | filesize }}</td><th>Подтверждённые / ожидающие пары</th><td>{{ raw.confirmed_duplicate_pairs }} / {{ raw.detected_duplicate_pairs }}</td></tr>
+            <tr><td>D: неосновные дубликаты</td><td>{{ raw.duplicate_object_count }}; {{ raw.duplicate_bytes | filesize }}; {{ normalized_value(raw.duplicate_object_share * 100, 1) }}%</td><td>O: не текущие версии</td><td>{{ raw.old_version_object_count }}; {{ raw.old_version_bytes | filesize }}; {{ normalized_value(raw.old_version_object_share * 100, 1) }}%</td></tr>
+            <tr><td>R: избыточные производные</td><td>{{ raw.redundant_derived_object_count }}; {{ raw.redundant_derived_bytes | filesize }}; {{ normalized_value(raw.redundant_derived_object_share * 100, 1) }}%</td><td>Коэффициент / покрытие сжимаемости</td><td>{{ normalized_value(snapshot.metrics.coverage.compression_ratio, 4) }} / {{ normalized_value(snapshot.metrics.coverage.compression * 100, 1) }}%</td></tr>
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Актуальность, доступ и retention</h2>
+    <div class="table-wrapper"><table>
+        <tbody>
+            <tr><th>Тёмные объекты</th><td>{{ raw.dark_object_count }}; {{ raw.dark_bytes | filesize }}; {{ normalized_value(raw.dark_object_share * 100, 1) }}% объектов; {{ normalized_value(raw.dark_byte_share * 100, 1) }}% байтов</td></tr>
+            <tr><th>Средний / максимальный возраст</th><td>{{ normalized_value(raw.average_age_days, 1) }} / {{ normalized_value(raw.max_age_days, 1) }} дней</td></tr>
+            <tr><th>Истёкший retention</th><td>{{ raw.expired_retention_count }}; {{ raw.expired_retention_bytes | filesize }}; {{ normalized_value(raw.expired_retention_share * 100, 1) }}% объектов; {{ normalized_value(raw.expired_retention_byte_share * 100, 1) }}% байтов</td></tr>
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Качество</h2>
+    <p>Последние результаты: {{ raw.checked_quality_results }}; ошибки: {{ raw.failed_quality_results }}; объектов хотя бы с одной ошибкой: {{ raw.objects_with_quality_failures }}.</p>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Правило</th><th>Проверено</th><th>Ошибки</th></tr></thead>
+        <tbody>{% for rule in raw.quality_by_rule %}<tr><td>{{ rule.name }}<br><code>{{ rule.code }}</code></td><td>{{ rule.checked }}</td><td>{{ rule.failed }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Оценочный сценарий стоимости и энергии</h2>
+    <p class="muted">Это расчёт по условным параметрам, не измерение и не гарантированная экономия. Стоимость избыточной и тёмной частей не суммируется.</p>
+    <div class="table-wrapper"><table>
+        <tbody>
+            <tr><th>Стоимость активных данных</th><td>{{ normalized_value(snapshot.metrics.economics.annual_cost_rub, 2) }} руб./год; {{ normalized_value(snapshot.metrics.economics.monthly_cost_rub, 2) }} руб./месяц</td></tr>
+            <tr><th>Избыточная / тёмная часть</th><td>{{ normalized_value(snapshot.metrics.economics.redundant_annual_cost_rub, 2) }} / {{ normalized_value(snapshot.metrics.economics.dark_annual_cost_rub, 2) }} руб./год</td></tr>
+            <tr><th>Энергия без PUE</th><td>{{ normalized_value(snapshot.metrics.energy.without_pue_kwh_month, 4) }} кВт·ч/месяц</td></tr>
+            <tr><th>Инфраструктурная добавка / итог</th><td>{{ normalized_value(snapshot.metrics.energy.pue_addition_kwh_month, 4) }} / {{ normalized_value(snapshot.metrics.energy.total_kwh_month, 4) }} кВт·ч/месяц; PUE {{ snapshot.metrics.energy.pue }}</td></tr>
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Параметры снимка</h2>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Параметр</th><th>Значение</th><th>Единица</th></tr></thead>
+        <tbody>{% for definition in definitions %}<tr><td>{{ definition.label }}<br><code>{{ definition.key }}</code></td><td>{{ snapshot.parameters[definition.key] }}</td><td>{{ definition.unit }}</td></tr>{% endfor %}
+        <tr><td>Веса групп</td><td>объём 0,25; избыточность 0,25; актуальность 0,25; качество 0,25</td><td>фиксированные</td></tr></tbody>
+    </table></div>
+</section>
+{% else %}
+<section class="panel"><p class="empty-state">Для выбранной области ещё нет снимков. {% if current_user.role.value in ["steward", "admin"] %}Нажмите «Рассчитать снимок».{% endif %}</p></section>
+{% endif %}
+<section class="panel">
+    <h2>История снимков</h2>
+    {% if history %}<div class="table-wrapper"><table>
+        <thead><tr><th>Рассчитан</th><th>Начало периода</th><th>Объекты</th><th>Байты</th><th>T</th><th>E</th><th>Уровень</th></tr></thead>
+        <tbody>{% for item in history %}<tr><td>{{ item.calculated_at | datetime }}</td><td>{{ item.period_start | datetime }}</td><td>{{ item.metrics.raw.object_count }}</td><td>{{ item.metrics.raw.total_bytes }}</td><td>{{ normalized_value(item.metrics.integral.toxicity, 4) }}</td><td>{{ normalized_value(item.metrics.integral.eco_score, 4) }}</td><td>{{ item.metrics.integral.harrington_level or "Нет данных" }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="empty-state">История пуста.</p>{% endif %}
+</section>
+{% endblock %}

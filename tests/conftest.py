@@ -37,9 +37,7 @@ def database_url(database_name: str) -> str:
 @pytest.fixture(scope="session")
 def session_factory() -> Iterator[sessionmaker[Session]]:
     test_database_name = f"sci_catalog_test_{uuid.uuid4().hex}"
-    admin_engine = create_engine(
-        database_url("postgres"), isolation_level="AUTOCOMMIT"
-    )
+    admin_engine = create_engine(database_url("postgres"), isolation_level="AUTOCOMMIT")
     with admin_engine.connect() as connection:
         connection.execute(text(f'CREATE DATABASE "{test_database_name}"'))
 
@@ -115,7 +113,8 @@ def client(
         session.execute(
             text(
                 "TRUNCATE TABLE access_events, data_objects, import_jobs, "
-                "audit_logs, users, departments, categories RESTART IDENTITY CASCADE"
+                "metric_snapshots, system_settings, audit_logs, users, "
+                "departments, categories RESTART IDENTITY CASCADE"
             )
         )
         session.commit()

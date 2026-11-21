@@ -18,11 +18,15 @@ from app.routes import (
     imports,
     lifecycle,
     lineage,
+    metrics,
     objects,
     pages,
     quality,
     search,
     users,
+)
+from app.routes import (
+    settings as settings_routes,
 )
 from app.ui import render_template
 
@@ -60,6 +64,8 @@ def create_app() -> FastAPI:
     application.include_router(quality.router)
     application.include_router(duplicates.router)
     application.include_router(imports.router)
+    application.include_router(metrics.router)
+    application.include_router(settings_routes.router)
     application.include_router(users.router)
     application.include_router(audit.router)
     application.include_router(search.router)

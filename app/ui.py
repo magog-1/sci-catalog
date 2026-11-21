@@ -48,6 +48,8 @@ ACTION_LABELS = {
     "duplicates.batch_started": "Запуск общего поиска дубликатов",
     "duplicate.confirmed": "Подтверждение дубликата",
     "duplicate.rejected": "Отклонение дубликата",
+    "metrics.snapshots_created": "Создание снимков метрик",
+    "settings.metrics_updated": "Изменение настроек расчётов",
     "import.started": "Запуск импорта",
     "import.completed": "Завершение импорта",
     "search.reindex_started": "Запуск полной переиндексации",
@@ -95,9 +97,16 @@ def format_file_size(size_bytes: int | None) -> str:
     return f"{size:.1f} ГБ"
 
 
+def normalized_value(value: float | int | None, digits: int = 4) -> str:
+    if value is None:
+        return "—"
+    return f"{value:.{digits}f}"
+
+
 templates = Jinja2Templates(
     directory=Path(__file__).resolve().parent / "templates"
 )
+templates.env.globals["normalized_value"] = normalized_value
 templates.env.globals["role_labels"] = ROLE_LABELS
 templates.env.globals["action_labels"] = ACTION_LABELS
 templates.env.globals["object_type_labels"] = OBJECT_TYPE_LABELS
