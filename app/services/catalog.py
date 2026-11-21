@@ -1,6 +1,6 @@
 import re
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -10,8 +10,10 @@ from app.models.access_event import AccessEvent, AccessEventType
 from app.models.category import Category
 from app.models.data_object import DataObject, ObjectStatus, ObjectType, SourceType
 from app.models.department import Department
+from app.models.lineage import LineageEventType
 from app.models.user import User, UserRole
 from app.services.audit import record_audit
+from app.services.lineage import record_lineage_event
 from app.services.storage import FileStorage
 
 CATALOG_PAGE_SIZE = 20
@@ -184,12 +186,14 @@ def create_object(
     content: bytes | None,
     filename: str | None,
     ip_address: str | None,
+    object_id: uuid.UUID | None = None,
     source_type: SourceType = SourceType.UPLOAD,
     external_id: str | None = None,
     source_metadata: dict[str, Any] | None = None,
     version_group_id: uuid.UUID | None = None,
     version_number: int = 1,
     is_current: bool = True,
+    derived_from_id: uuid.UUID | None = None,
     allow_inherited_owner: bool = False,
     **metadata_fields: Any,
 ) -> DataObject:
@@ -218,7 +222,7 @@ def create_object(
         original_filename = normalize_filename(filename or "")
         stored_file = storage.save(content)
     data_object = DataObject(
-        id=uuid.uuid4(),
+        id=object_id or uuid.uuid4(),
         **metadata,
         source_type=source_type,
         external_id=normalized_external_id,
@@ -236,7 +240,13 @@ def create_object(
         version_group_id=version_group_id or uuid.uuid4(),
         version_number=version_number,
         is_current=is_current,
+        derived_from_id=derived_from_id,
     )
+    category = session.get(Category, data_object.category_id)
+    if category is not None and category.retention_days is not None:
+        data_object.retention_until = date.today() + timedelta(
+            days=category.retention_days
+        )
     session.add(data_object)
     try:
         session.flush()
@@ -261,19 +271,32 @@ def create_object(
         },
         ip_address=ip_address,
     )
+    if source_type != SourceType.UPLOAD:
+        record_lineage_event(
+            session,
+            event_type=LineageEventType.IMPORTED,
+            target_object_id=data_object.id,
+            actor=actor,
+            description=f"Объект импортирован из источника {source_type.value}.",
+        )
     return data_object
 
 
-def get_object(session: Session, object_id: uuid.UUID) -> DataObject | None:
-    return session.scalar(
+def get_object(
+    session: Session, object_id: uuid.UUID, *, include_deleted: bool = False
+) -> DataObject | None:
+    statement = (
         select(DataObject)
         .options(
             joinedload(DataObject.department),
             joinedload(DataObject.category),
             joinedload(DataObject.owner),
         )
-        .where(DataObject.id == object_id, DataObject.status != ObjectStatus.DELETED)
+        .where(DataObject.id == object_id)
     )
+    if not include_deleted:
+        statement = statement.where(DataObject.status != ObjectStatus.DELETED)
+    return session.scalar(statement)
 
 
 def list_object_versions(
@@ -284,7 +307,6 @@ def list_object_versions(
             select(DataObject)
             .where(
                 DataObject.version_group_id == data_object.version_group_id,
-                DataObject.status != ObjectStatus.DELETED,
             )
             .order_by(DataObject.version_number, DataObject.id)
         ).all()

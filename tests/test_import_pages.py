@@ -144,6 +144,6 @@ def test_imported_title_is_escaped_and_metadata_only_card_has_no_download(
 
     assert "<script>alert('x')</script>" not in card.text
     assert "&lt;script&gt;" in card.text
-    assert "PDF не загружался" in card.text
+    assert "Файл не загружался" in card.text
     assert f'href="/objects/{data_object.id}/download"' not in card.text
     assert client.get(f"/objects/{data_object.id}/download").status_code == 404

@@ -49,6 +49,12 @@ class StoredFile:
     sha256: str
 
 
+@dataclass(frozen=True)
+class QuarantinedFile:
+    original_path: str
+    quarantine_path: str
+
+
 class FileStorage:
     def __init__(
         self, root: str | Path, encryption_key: str, max_upload_size_bytes: int
@@ -160,6 +166,34 @@ class FileStorage:
         except InvalidTag as exc:
             raise FileIntegrityError(
                 "Файл повреждён и не может быть расшифрован."
+            ) from exc
+
+    def quarantine(self, stored_path: str) -> QuarantinedFile:
+        source = self._path(stored_path)
+        quarantine_path = str(
+            PurePosixPath("quarantine") / f"{uuid.uuid4().hex}.bin"
+        )
+        destination = self._path(quarantine_path)
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(source, destination)
+        except FileNotFoundError as exc:
+            raise StoredFileNotFoundError("Хранимый файл не найден.") from exc
+        except OSError as exc:
+            raise FileStorageError(
+                "Не удалось временно переместить файл в карантин."
+            ) from exc
+        return QuarantinedFile(stored_path, quarantine_path)
+
+    def restore(self, quarantined_file: QuarantinedFile) -> None:
+        source = self._path(quarantined_file.quarantine_path)
+        destination = self._path(quarantined_file.original_path)
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(source, destination)
+        except OSError as exc:
+            raise FileStorageError(
+                "Не удалось вернуть файл из карантина после ошибки базы данных."
             ) from exc
 
     def delete(self, stored_path: str) -> None:

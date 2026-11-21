@@ -35,6 +35,7 @@ from app.services.catalog import (
 )
 from app.services.duplicates import list_object_duplicate_links
 from app.services.governance import run_automatic_governance_analysis
+from app.services.lineage import object_lineage
 from app.services.quality import (
     can_check_quality,
     list_latest_object_results,
@@ -73,8 +74,10 @@ StatusUserDep = Annotated[
 ]
 
 
-def object_or_404(session: Session, object_id: uuid.UUID) -> DataObject:
-    data_object = get_object(session, object_id)
+def object_or_404(
+    session: Session, object_id: uuid.UUID, *, include_deleted: bool = False
+) -> DataObject:
+    data_object = get_object(session, object_id, include_deleted=include_deleted)
     if data_object is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return data_object
@@ -142,17 +145,21 @@ def render_object_form(
     error: str | None = None,
     field_errors: dict[str, str] | None = None,
     submission_token: str = "",
+    form_action: str = "",
+    page_title: str = "",
+    source_object: DataObject | None = None,
     status_code: int = status.HTTP_200_OK,
 ) -> HTMLResponse:
     return render_template(
         request,
         "objects/form.html",
         {
-            "page_title": (
-                "Редактирование объекта" if edited_object else "Создание объекта"
-            ),
+            "page_title": page_title
+            or ("Редактирование объекта" if edited_object else "Создание объекта"),
             "edited_object": edited_object,
             "form": form,
+            "form_action": form_action,
+            "source_object": source_object,
             "error": error,
             "field_errors": field_errors or {},
             "submission_token": submission_token,
@@ -470,21 +477,22 @@ def object_details(
     user: CurrentUserDep,
     object_id: uuid.UUID,
 ) -> HTMLResponse:
-    data_object = object_or_404(session, object_id)
-    record_access(
-        session,
-        data_object=data_object,
-        user=user,
-        event_type=AccessEventType.VIEW,
-        ip_address=client_ip(request),
-    )
-    session.commit()
-    if not sync_objects_after_commit(session, search, [data_object.id]):
-        set_flash(
-            request,
-            "Сведения сохранены, но поисковый индекс временно не обновлён.",
-            category="error",
+    data_object = object_or_404(session, object_id, include_deleted=True)
+    if data_object.status != ObjectStatus.DELETED:
+        record_access(
+            session,
+            data_object=data_object,
+            user=user,
+            event_type=AccessEventType.VIEW,
+            ip_address=client_ip(request),
         )
+        session.commit()
+        if not sync_objects_after_commit(session, search, [data_object.id]):
+            set_flash(
+                request,
+                "Сведения сохранены, но поисковый индекс временно не обновлён.",
+                category="error",
+            )
     return render_template(
         request,
         "objects/detail.html",
@@ -496,6 +504,7 @@ def object_details(
             "quality_history": list_object_quality_history(session, data_object),
             "duplicate_links": list_object_duplicate_links(session, data_object),
             "can_check_quality": can_check_quality,
+            **object_lineage(session, data_object),
         },
     )
 

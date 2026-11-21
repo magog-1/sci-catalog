@@ -5,8 +5,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.models.data_object import ObjectStatus, ObjectType, SourceType
+from app.services.lifecycle import DARK_DAYS
 
-DARK_DAYS = 180
 PAGE_SIZES = {10, 20, 50}
 MAX_PAGE = 100
 SORTS = {"relevance", "title", "publication_date", "size_bytes", "updated_at"}
@@ -172,6 +172,10 @@ def build_filters(params: SearchParams, now: datetime) -> list[dict[str, Any]]:
             filters.append({"term": {key: value}})
     if params.object_status != "all":
         filters.append({"term": {"status": params.object_status}})
+    else:
+        filters.append(
+            {"bool": {"must_not": {"term": {"status": ObjectStatus.DELETED.value}}}}
+        )
     if params.publication_year is not None:
         filters.append(
             {

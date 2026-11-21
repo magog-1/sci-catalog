@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Подтверждение удаления</h1>
+        <p>Отдельное подтверждение необратимого действия с файлом.</p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel error-panel">
+    <h2>{{ data_object.title }}</h2>
+    <dl class="details-list">
+        <div><dt>Версия</dt><dd>v{{ data_object.version_number }}</dd></div>
+        <div><dt>Владелец</dt><dd>{{ data_object.owner.full_name }}</dd></div>
+        <div><dt>Размер</dt><dd>{{ data_object.size_bytes | filesize }}</dd></div>
+    </dl>
+    <p><strong>Файл будет удалён из управляемого хранилища приложения.</strong> Метаданные, tombstone, аудит, история доступа, качества, дубликатов и lineage сохранятся.</p>
+    <p>Это действие не является заявлением о гарантированном физическом уничтожении всех следов данных на носителе.</p>
+    <form class="form-stack" method="post" action="/objects/{{ data_object.id }}/delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+            <label for="confirmation_title">Введите точное название объекта</label>
+            <input id="confirmation_title" name="confirmation_title" required autocomplete="off" maxlength="500" value="">
+        </div>
+        <div class="form-actions">
+            <button class="button button-danger" type="submit">Удалить файл и оставить tombstone</button>
+            <a class="button button-secondary" href="/objects/{{ data_object.id }}">Отмена</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

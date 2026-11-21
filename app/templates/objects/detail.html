@@ -1,16 +1,19 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% set is_deleted = data_object.status.value == "deleted" %}
 <div class="page-heading">
     <div>
         <span class="badge">{{ object_status_labels[data_object.status] }}</span>
         <h1>{{ data_object.title }}</h1>
         <p>{{ object_type_labels[data_object.object_type] }} · версия {{ data_object.version_number }}</p>
     </div>
+    {% if not is_deleted %}
     <div class="form-actions">
         {% if data_object.stored_path %}<a class="button" href="/objects/{{ data_object.id }}/download">Скачать</a>{% endif %}
         {% if can_edit_object(current_user, data_object) %}<a class="button button-secondary" href="/objects/{{ data_object.id }}/edit">Редактировать</a>{% endif %}
     </div>
+    {% endif %}
 </div>
 <section class="panel">
     <h2>Метаданные</h2>
@@ -37,14 +40,15 @@
 </section>
 <section class="panel">
     <h2>Файл</h2>
-    {% if data_object.stored_path %}
+    {% if data_object.original_filename %}
     <dl class="details-list">
         <div><dt>Исходное имя</dt><dd>{{ data_object.original_filename }}</dd></div>
         <div><dt>MIME-тип</dt><dd>{{ data_object.mime_type }}</dd></div>
         <div><dt>Размер</dt><dd>{{ data_object.size_bytes | filesize }} ({{ data_object.size_bytes }} байт)</dd></div>
         <div><dt>SHA-256 исходного файла</dt><dd><code class="breakable">{{ data_object.sha256 }}</code></dd></div>
     </dl>
-    {% else %}<p class="empty-state">PDF не загружался. Доступны метаданные и ссылка на внешний источник.</p>{% endif %}
+    {% if is_deleted %}<p class="empty-state">Файл удалён из управляемого хранилища приложения. Скачивание недоступно.</p>{% endif %}
+    {% else %}<p class="empty-state">Файл не загружался. Доступны метаданные и ссылка на внешний источник.</p>{% endif %}
 </section>
 <section class="panel" id="quality">
     <div class="panel-heading">
@@ -102,18 +106,47 @@
     </table></div>
     {% else %}<p class="empty-state">Связанных кандидатов в дубликаты нет.</p>{% endif %}
 </section>
-<section class="panel">
-    <h2>Версии</h2>
+<section class="panel" id="lineage">
+    <div class="panel-heading">
+        <h2>Версии и lineage</h2>
+        {% if data_object.status.value == "active" and can_edit_object(current_user, data_object) %}
+        <div class="form-actions">
+            <a class="button button-secondary" href="/objects/{{ data_object.id }}/versions/new">Загрузить новую версию</a>
+            <a class="button button-secondary" href="/objects/{{ data_object.id }}/derive">Создать производный объект</a>
+        </div>
+        {% endif %}
+    </div>
     <p>Текущий объект: версия {{ data_object.version_number }}. {% if data_object.is_current %}Текущая версия группы.{% else %}Не текущая версия группы.{% endif %}</p>
     <div class="table-wrapper"><table>
         <thead><tr><th>Версия</th><th>Внешний идентификатор</th><th>Состояние</th><th>Файл</th></tr></thead>
         <tbody>{% for version in versions %}<tr>
             <td><a href="/objects/{{ version.id }}">v{{ version.version_number }}</a></td>
             <td class="breakable">{{ version.external_id or "—" }}</td>
-            <td>{{ "Текущая" if version.is_current else "Предыдущая" }}</td>
-            <td>{% if version.stored_path %}<a href="/objects/{{ version.id }}/download">Скачать</a>{% else %}Не загружен{% endif %}</td>
+            <td>{% if version.status.value == "deleted" %}Tombstone{% else %}{{ "Текущая" if version.is_current else "Предыдущая" }}{% endif %}</td>
+            <td>{% if version.status.value == "deleted" %}Удалён{% elif version.stored_path %}<a href="/objects/{{ version.id }}/download">Скачать</a>{% else %}Не загружен{% endif %}</td>
         </tr>{% endfor %}</tbody>
     </table></div>
+    <div class="lineage-lists">
+        <div>
+            <h3>Исходный объект</h3>
+            {% if parent %}<p><a href="/objects/{{ parent.id }}">{{ parent.title }}</a> · v{{ parent.version_number }}</p>{% else %}<p class="muted">Нет исходного производного объекта.</p>{% endif %}
+            <p>Источник данных: {{ source_type_labels[data_object.source_type] }}{% if data_object.external_id %} · <span class="breakable">{{ data_object.external_id }}</span>{% endif %}</p>
+        </div>
+        <div>
+            <h3>Прямые производные объекты</h3>
+            {% if derivatives %}<ul>{% for derived in derivatives %}<li><a href="/objects/{{ derived.id }}">{{ derived.title }}</a> · v{{ derived.version_number }}</li>{% endfor %}</ul>{% else %}<p class="muted">Прямых производных объектов нет.</p>{% endif %}
+        </div>
+    </div>
+    <h3>Последние события lineage</h3>
+    {% if events %}<div class="table-wrapper"><table>
+        <thead><tr><th>Время</th><th>Тип</th><th>Описание</th><th>Инициатор</th></tr></thead>
+        <tbody>{% for event in events %}<tr>
+            <td>{{ event.created_at | datetime }}</td>
+            <td>{{ {"imported": "Импорт", "versioned": "Новая версия", "derived": "Производный", "transformed": "Преобразование"}[event.event_type.value] }}</td>
+            <td>{{ event.description }}</td>
+            <td>{{ event.actor.full_name if event.actor else "Система" }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="empty-state">События для этого объекта ещё не записаны. Текущие версии и производные связи показаны выше.</p>{% endif %}
 </section>
 <section class="panel">
     <h2>Жизненный цикл</h2>
@@ -122,22 +155,37 @@
         <div><dt>Изменён</dt><dd>{{ data_object.updated_at | datetime }}</dd></div>
         <div><dt>Последнее обращение</dt><dd>{{ data_object.last_access_at | datetime }}</dd></div>
         <div><dt>Срок хранения</dt><dd>{{ data_object.retention_until | date }}</dd></div>
+        {% if is_deleted %}<div><dt>Удалён</dt><dd>{{ data_object.deleted_at | datetime }}</dd></div>{% endif %}
     </dl>
-</section>
-{% if can_change_object_status(current_user) %}
-<section class="panel">
-    <h2>Действия</h2>
-    {% if data_object.status.value == "active" %}
-    <form method="post" action="/objects/{{ data_object.id }}/archive" data-confirm="Архивировать объект? Файл будет сохранён.">
+    {% if can_change_retention(current_user, data_object) %}
+    <form class="retention-form" method="post" action="/objects/{{ data_object.id }}/retention">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="button button-danger" type="submit">Архивировать</button>
-    </form>
-    {% else %}
-    <form method="post" action="/objects/{{ data_object.id }}/restore" data-confirm="Вернуть объект из архива?">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="button" type="submit">Вернуть из архива</button>
+        <div class="field">
+            <label for="retention_until">Срок хранения (включительно)</label>
+            <input id="retention_until" type="date" name="retention_until" value="{{ data_object.retention_until or '' }}">
+            <small>Оставьте пустым, чтобы убрать срок. Истечение срока только добавляет объект на вкладку «Retention истёк».</small>
+        </div>
+        <button class="button button-secondary" type="submit">Сохранить retention</button>
     </form>
     {% endif %}
+</section>
+{% if can_change_object_status(current_user) and not is_deleted %}
+<section class="panel">
+    <h2>Действия</h2>
+    <div class="form-actions">
+        {% if data_object.status.value == "active" %}
+        <form method="post" action="/objects/{{ data_object.id }}/archive" data-confirm="Архивировать объект? Файл будет сохранён.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button button-danger" type="submit">Архивировать</button>
+        </form>
+        {% else %}
+        <form method="post" action="/objects/{{ data_object.id }}/restore" data-confirm="Вернуть объект из архива?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button" type="submit">Вернуть из архива</button>
+        </form>
+        {% endif %}
+        <a class="button button-danger" href="/objects/{{ data_object.id }}/delete">Удалить с подтверждением</a>
+    </div>
 </section>
 {% endif %}
 {% endblock %}

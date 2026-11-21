@@ -33,6 +33,13 @@ def account(request: Request, user: CurrentUserDep) -> HTMLResponse:
     return render_template(request, "account.html", {"page_title": "Учётная запись"})
 
 
+@router.get("/data-dictionary", response_class=HTMLResponse)
+def data_dictionary(request: Request, user: CurrentUserDep) -> HTMLResponse:
+    return render_template(
+        request, "data_dictionary.html", {"page_title": "Словарь данных"}
+    )
+
+
 @router.get("/about", response_class=HTMLResponse)
 def about(request: Request, user: CurrentUserDep) -> HTMLResponse:
     return render_template(request, "about.html", {"page_title": "Об авторе"})

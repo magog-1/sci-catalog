@@ -111,6 +111,7 @@ def create_catalog_object(
 class FakeSearchService:
     def __init__(self) -> None:
         self.indexed_ids: list[uuid.UUID] = []
+        self.deleted_ids: list[uuid.UUID] = []
         self.bulk_calls = 0
 
     def index_object(self, data_object: DataObject, **kwargs: object) -> None:
@@ -124,13 +125,22 @@ class FakeSearchService:
         return len(data_objects)
 
     def reindex_all(self, session: Session) -> ReindexResult:
-        object_count = session.scalar(select(func.count(DataObject.id))) or 0
+        object_count = session.scalar(
+            select(func.count(DataObject.id)).where(
+                DataObject.status != ObjectStatus.DELETED
+            )
+        ) or 0
         return ReindexResult(object_count, 0.0, "fake_data_objects_v1")
+
+    def delete_by_id(self, object_id: uuid.UUID, **kwargs: object) -> None:
+        self.deleted_ids.append(object_id)
 
     def search(self, session: Session, params: SearchParams) -> SearchResult:
         filters = []
         if params.object_status != "all":
             filters.append(DataObject.status == ObjectStatus(params.object_status))
+        else:
+            filters.append(DataObject.status != ObjectStatus.DELETED)
         total = session.scalar(select(func.count(DataObject.id)).where(*filters)) or 0
         objects = session.scalars(
             select(DataObject)

@@ -3,14 +3,15 @@
 {% block content %}
 <div class="page-heading">
     <div>
-        <h1>{{ "Редактирование объекта" if edited_object else "Создание объекта" }}</h1>
-        <p>Поля, отмеченные *, обязательны. {% if edited_object %}Файл на этом этапе не заменяется.{% endif %}</p>
+        <h1>{{ page_title }}</h1>
+        <p>Поля, отмеченные *, обязательны. {% if edited_object %}Файл не заменяется; используйте действие «Загрузить новую версию».{% endif %}</p>
     </div>
 </div>
 {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
-<form class="object-form" method="post" enctype="multipart/form-data" action="{{ '/objects/' ~ edited_object.id ~ '/edit' if edited_object else '/objects/new' }}">
+<form class="object-form" method="post" enctype="multipart/form-data" action="{{ form_action or ('/objects/' ~ edited_object.id ~ '/edit' if edited_object else '/objects/new') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {% if not edited_object %}<input type="hidden" name="submission_token" value="{{ submission_token }}">{% endif %}
+    {% if submission_token %}<input type="hidden" name="submission_token" value="{{ submission_token }}">{% endif %}
+    {% if source_object %}<section class="panel"><h2>Исходный объект</h2><p><a href="/objects/{{ source_object.id }}">{{ source_object.title }}</a> · v{{ source_object.version_number }}</p><p>Загрузите отдельный готовый файл производного объекта. Автоматическое преобразование форматов не выполняется.</p></section>{% endif %}
     <section class="panel">
         <h2>Основные сведения</h2>
         <div class="form-grid">
@@ -90,7 +91,7 @@
         <h2>Файл</h2>
         {% if edited_object %}
         <p>{{ edited_object.original_filename }} · {{ edited_object.size_bytes | filesize }}</p>
-        <p class="muted">Замена файла и создание новой версии не входят в текущий этап.</p>
+        <p class="muted">Чтобы изменить файл, используйте действие «Загрузить новую версию» в карточке объекта.</p>
         {% else %}
         <div class="field">
             <label for="file">Файл *</label>

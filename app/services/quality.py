@@ -96,6 +96,8 @@ class QualitySummary:
 
 
 def can_check_quality(actor: User, data_object: DataObject) -> bool:
+    if data_object.status == ObjectStatus.DELETED:
+        return False
     return actor.role in {UserRole.STEWARD, UserRole.ADMIN} or (
         actor.role == UserRole.OWNER and data_object.owner_id == actor.id
     )
