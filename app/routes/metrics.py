@@ -95,7 +95,10 @@ def calculate_snapshots(
     actor: SnapshotUserDep,
     scope_type: Annotated[str, Form()] = "system",
     scope_id: Annotated[str, Form()] = "",
+    return_to: Annotated[str, Form()] = "",
 ) -> RedirectResponse:
+    if return_to not in {"", "/", "/metrics"}:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
     try:
         parsed_scope_id = uuid.UUID(scope_id) if scope_id else None
     except ValueError as exc:
@@ -117,7 +120,11 @@ def calculate_snapshots(
     )
     query = ""
     if parsed_scope == MetricScopeType.DEPARTMENT:
+        return_to = "/metrics"
         query = "?" + urlencode(
             {"scope_type": parsed_scope.value, "scope_id": str(parsed_scope_id)}
         )
-    return RedirectResponse(f"/metrics{query}", status_code=status.HTTP_303_SEE_OTHER)
+    destination = return_to or "/metrics"
+    return RedirectResponse(
+        f"{destination}{query}", status_code=status.HTTP_303_SEE_OTHER
+    )

@@ -2,9 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from app.dependencies import CurrentUserDep, SessionDep
-from app.models.user import UserRole
-from app.services.audit import list_recent_audit_entries
-from app.services.catalog import overview
+from app.services.dashboard import dashboard_context
 from app.ui import render_template
 
 router = APIRouter(tags=["pages"])
@@ -12,18 +10,12 @@ router = APIRouter(tags=["pages"])
 
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request, session: SessionDep, user: CurrentUserDep) -> HTMLResponse:
-    recent_entries = (
-        list_recent_audit_entries(session)
-        if user.role in {UserRole.ADMIN, UserRole.AUDITOR}
-        else []
-    )
     return render_template(
         request,
         "index.html",
         {
             "page_title": "Обзор",
-            "recent_entries": recent_entries,
-            **overview(session),
+            **dashboard_context(session),
         },
     )
 

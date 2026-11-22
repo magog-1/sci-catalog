@@ -6,6 +6,7 @@
     <title>{% block title %}{{ page_title }} · SciCatalog{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
     <script defer src="{{ url_for('static', path='/app.js') }}"></script>
+    {% block head_scripts %}{% endblock %}
 </head>
 <body class="{% if not current_user %}public-page{% endif %}">
 <a class="skip-link" href="#content">Перейти к содержимому</a>
