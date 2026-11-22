@@ -253,3 +253,6 @@ th { color: #34495a; background: #f7f9fb; white-space: nowrap; }
     .dashboard-stats { grid-template-columns: 1fr; }
     .chart-container { height: 260px; }
 }
+
+.recommendation-actions { display: flex; align-items: flex-start; flex-direction: column; gap: 0.5rem; min-width: 150px; }
+.forecast-value { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }

@@ -383,6 +383,7 @@ def change_object_status(
     actor: User,
     new_status: ObjectStatus,
     ip_address: str | None,
+    recommendation_type: str | None = None,
 ) -> None:
     if actor.role not in {UserRole.STEWARD, UserRole.ADMIN}:
         raise ObjectPermissionError("У вас недостаточно прав для смены статуса.")
@@ -410,7 +411,15 @@ def change_object_status(
         ),
         entity_type="data_object",
         entity_id=str(data_object.id),
-        details={"old_status": old_status.value, "new_status": new_status.value},
+        details={
+            "old_status": old_status.value,
+            "new_status": new_status.value,
+            **(
+                {"recommendation_type": recommendation_type}
+                if recommendation_type is not None
+                else {}
+            ),
+        },
         ip_address=ip_address,
     )
 

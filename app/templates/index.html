@@ -39,7 +39,7 @@
         <strong>Снимок от {{ snapshot.calculated_at | datetime }}</strong>
         <span class="muted">Модель {{ snapshot.metrics.model_version }}; дата оценки {{ snapshot.parameters.evaluation_date }}.</span>
     </div>
-    <a href="/metrics">История и параметры снимков</a>
+    <a href="/recommendations">Приоритетные рекомендации</a>
 </section>
 {% if raw.object_count == 0 %}
 <div class="form-error" role="status"><strong>Нет активных объектов.</strong> Интегральная оценка и высокая экологичность не присваиваются.</div>

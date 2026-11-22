@@ -22,6 +22,7 @@ from app.routes import (
     objects,
     pages,
     quality,
+    recommendations,
     search,
     users,
 )
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
     application.include_router(duplicates.router)
     application.include_router(imports.router)
     application.include_router(metrics.router)
+    application.include_router(recommendations.router)
     application.include_router(settings_routes.router)
     application.include_router(users.router)
     application.include_router(audit.router)
