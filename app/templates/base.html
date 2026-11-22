@@ -6,6 +6,7 @@
     <title>{% block title %}{{ page_title }} · SciCatalog{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
     <script defer src="{{ url_for('static', path='/app.js') }}"></script>
+    {% block head_scripts %}{% endblock %}
 </head>
 <body class="{% if not current_user %}public-page{% endif %}">
 <a class="skip-link" href="#content">Перейти к содержимому</a>
@@ -24,6 +25,7 @@
             <a href="/duplicates" {% if page_title == "Дубликаты" %}aria-current="page"{% endif %}>Дубликаты</a>
             <a href="/lifecycle" {% if page_title == "Жизненный цикл" %}aria-current="page"{% endif %}>Жизненный цикл</a>
             <a href="/metrics" {% if page_title == "Метрики" %}aria-current="page"{% endif %}>Метрики</a>
+            <a href="/recommendations" {% if page_title in ["Рекомендации", "Подтверждение рекомендации"] %}aria-current="page"{% endif %}>Рекомендации</a>
             <a href="/data-dictionary" {% if page_title == "Словарь данных" %}aria-current="page"{% endif %}>Словарь данных</a>
             <a href="/account" {% if page_title == "Учётная запись" %}aria-current="page"{% endif %}>Учётная запись</a>
             {% if current_user.role.value == "admin" %}

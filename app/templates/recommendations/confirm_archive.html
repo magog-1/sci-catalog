@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Подтверждение архивации</h1>
+        <p>Проверьте рекомендацию и объект перед изменением статуса.</p>
+    </div>
+</div>
+<section class="panel form-stack">
+    <h2>{{ type_labels[recommendation.kind] }}</h2>
+    <p><strong>Объект:</strong> <a href="/objects/{{ recommendation.object_id }}">{{ recommendation.title }}</a></p>
+    <p>{{ recommendation.reason }}</p>
+    <dl class="details-list">
+        <div><dt>Затронутый объём</dt><dd>{{ recommendation.affected_bytes | filesize }}</dd></div>
+        {% if recommendation.forecast %}
+        <div><dt>T до / после</dt><dd>{{ normalized_value(recommendation.forecast.before_toxicity, 6) }} / {{ normalized_value(recommendation.forecast.after_toxicity, 6) }}</dd></div>
+        <div><dt>Прогноз ΔT</dt><dd>{{ normalized_value(recommendation.forecast.delta_toxicity, 6) }}</dd></div>
+        <div><dt>Снижение стоимости</dt><dd>{{ normalized_value(recommendation.forecast.annual_cost_reduction_rub, 6) }} руб./год</dd></div>
+        <div><dt>Снижение энергии</dt><dd>{{ normalized_value(recommendation.forecast.energy_reduction_kwh_month, 8) }} кВт·ч/месяц</dd></div>
+        {% endif %}
+    </dl>
+    {% if not recommendation.forecast or recommendation.forecast.delta_toxicity is none %}<p class="form-error">Численный прогноз недоступен. Это не нулевой эффект.</p>{% endif %}
+    <p class="muted">Прогноз является моделью. Файл и метаданные сохранятся в архиве; Elasticsearch будет синхронизирован. Для обновления дашборда потребуется новый снимок.</p>
+    <form method="post" action="/recommendations/{{ recommendation.object_id }}/archive" class="form-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="kind" value="{{ recommendation.kind.value }}">
+        <button class="button button-danger" type="submit">Подтвердить архивацию</button>
+        <a class="button button-secondary" href="/recommendations">Отмена</a>
+    </form>
+</section>
+{% endblock %}

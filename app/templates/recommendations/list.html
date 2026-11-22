@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% macro forecast_cells(recommendation) %}
+<td>{{ recommendation.affected_bytes | filesize }}</td>
+<td class="forecast-value">{{ normalized_value(recommendation.forecast.delta_toxicity, 6) }}</td>
+<td>{{ normalized_value(recommendation.forecast.annual_cost_reduction_rub, 6) }}</td>
+<td>{{ normalized_value(recommendation.forecast.energy_reduction_kwh_month, 8) }}</td>
+{% endmacro %}
+
+{% macro archive_action(recommendation) %}
+{% if recommendation.is_archive and current_user.role.value in ["steward", "admin"] %}
+<a class="button button-secondary" href="/recommendations/{{ recommendation.object_id }}/archive?kind={{ recommendation.kind.value }}">Архивировать…</a>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Рекомендации</h1>
+        <p>Приоритеты по текущему состоянию. Прогноз — модель, а не гарантированный эффект.</p>
+    </div>
+    {% if current_user.role.value in ["steward", "admin"] %}<a class="button button-secondary" href="/metrics">Рассчитать новый снимок</a>{% endif %}
+</div>
+<div class="form-error" role="note">ΔT = T до − T после. Положительное значение означает улучшение. Эффекты отдельных рекомендаций не суммируются, потому что действия могут пересекаться.</div>
+<section class="panel">
+    <form method="get" action="/recommendations" class="filters">
+        <div class="field">
+            <label for="recommendation-type">Тип</label>
+            <select id="recommendation-type" name="recommendation_type">
+                <option value="">Все типы</option>
+                {% for kind, label in type_labels.items() %}<option value="{{ kind.value }}" {% if selected_type == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="recommendation-department">Отдел</label>
+            <select id="recommendation-department" name="department_id">
+                <option value="">Все отделы</option>
+                {% for department in departments %}<option value="{{ department.id }}" {% if selected_department_id == department.id %}selected{% endif %}>{{ department.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-actions"><button class="button button-secondary" type="submit">Применить фильтр</button><a href="/recommendations">Сбросить</a></div>
+    </form>
+</section>
+<section class="panel">
+    <h2>Рекомендации с численным прогнозом</h2>
+    <p class="muted">Сначала положительные ΔT по убыванию, затем нулевые и отрицательные с фактическим знаком. Байты используются только как вторичный критерий.</p>
+    {% if recommendations %}
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Рекомендация</th><th>Затронуто</th><th>ΔT</th><th>Снижение стоимости, руб./год</th><th>Снижение энергии, кВт·ч/месяц</th><th>Действия</th></tr></thead>
+        <tbody>{% for recommendation in recommendations %}<tr>
+            <td class="object-title"><strong>{{ type_labels[recommendation.kind] }}</strong><small><a href="{{ recommendation.action_url }}">{{ recommendation.title }}</a></small><small>{{ recommendation.reason }}</small></td>
+            {{ forecast_cells(recommendation) }}
+            <td><div class="recommendation-actions">{{ archive_action(recommendation) }}</div></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">По выбранным фильтрам нет рекомендаций с численным прогнозом.</p>{% endif %}
+</section>
+<section class="panel">
+    <h2>Требуют решения без численного ранга</h2>
+    <p class="muted">Здесь ΔT отсутствует, а не равен нулю: либо действие организационное, либо интегральная оценка невозможна без качества.</p>
+    {% if decision_recommendations %}
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Рекомендация</th><th>Затронуто</th><th>Прогноз ΔT</th><th>Снижение стоимости, руб./год</th><th>Снижение энергии, кВт·ч/месяц</th><th>Действия</th></tr></thead>
+        <tbody>{% for recommendation in decision_recommendations %}<tr>
+            <td class="object-title"><strong>{{ type_labels[recommendation.kind] }}</strong><small><a href="{{ recommendation.action_url }}">{{ recommendation.title }}</a></small><small>{{ recommendation.reason }}</small></td>
+            <td>{{ recommendation.affected_bytes | filesize }}</td>
+            <td>{% if recommendation.is_archive %}Не прогнозируется: нет вычислимого T{% elif recommendation.kind.value == "detected_duplicate" %}Требуется решение по паре{% else %}Не прогнозируется до повторной проверки{% endif %}</td>
+            <td>{{ normalized_value(recommendation.forecast.annual_cost_reduction_rub, 6) if recommendation.forecast else "—" }}</td>
+            <td>{{ normalized_value(recommendation.forecast.energy_reduction_kwh_month, 8) if recommendation.forecast else "—" }}</td>
+            <td><div class="recommendation-actions"><a class="button button-secondary" href="{{ recommendation.action_url }}">{{ recommendation.action_label }}</a>{{ archive_action(recommendation) }}</div></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">Нет рекомендаций, требующих отдельного решения.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,67 +1,109 @@
 {% extends "base.html" %}
 
+{% block head_scripts %}
+{% if snapshot %}
+<script defer src="{{ url_for('static', path='/vendor/chart.umd.min.js') }}"></script>
+<script defer src="{{ url_for('static', path='/dashboard.js') }}"></script>
+{% endif %}
+{% endblock %}
+
 {% block content %}
 <div class="page-heading">
     <div>
-        <h1>Обзор</h1>
-        <p>Актуальные сведения о каталоге научных данных.</p>
+        <h1>Обзор метрик</h1>
+        <p>Данные последнего сохранённого снимка, без пересчёта при открытии страницы.</p>
     </div>
-    {% if can_create_objects(current_user) %}<a class="button" href="/objects/new">Создать объект</a>{% endif %}
+    <div class="page-actions">
+        <a class="button button-secondary" href="/metrics">Подробные метрики</a>
+        {% if current_user.role.value in ["steward", "admin"] %}
+        <form method="post" action="/metrics/snapshots">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="scope_type" value="system">
+            <input type="hidden" name="return_to" value="/">
+            <button class="button" type="submit">Рассчитать снимок</button>
+        </form>
+        {% endif %}
+    </div>
 </div>
-<section class="stats-grid" aria-label="Показатели каталога">
-    <div class="stat-card"><span>Активные объекты</span><strong>{{ active_count }}</strong><a href="/objects?object_status=active">Открыть каталог</a></div>
-    <div class="stat-card"><span>Архивные объекты</span><strong>{{ archived_count }}</strong><a href="/objects?object_status=archived">Открыть архив</a></div>
-    <div class="stat-card"><span>Общий объём активных файлов</span><strong>{{ total_size | filesize }}</strong><span>{{ total_size }} байт</span></div>
+{% if not snapshot %}
+<section class="panel">
+    <h2>Снимков ещё нет</h2>
+    <p class="empty-state">Дашборд не показывает нулевые или предполагаемые значения. {% if current_user.role.value in ["steward", "admin"] %}Рассчитайте первый снимок, чтобы увидеть метрики каталога.{% else %}Попросите steward или admin рассчитать первый снимок.{% endif %}</p>
+</section>
+{% else %}
+{% set raw = snapshot.metrics.raw %}
+{% set normalized = snapshot.metrics.normalized %}
+{% set integral = snapshot.metrics.integral %}
+<section class="panel snapshot-banner">
+    <div>
+        <strong>Снимок от {{ snapshot.calculated_at | datetime }}</strong>
+        <span class="muted">Модель {{ snapshot.metrics.model_version }}; дата оценки {{ snapshot.parameters.evaluation_date }}.</span>
+    </div>
+    <a href="/recommendations">Приоритетные рекомендации</a>
+</section>
+{% if raw.object_count == 0 %}
+<div class="form-error" role="status"><strong>Нет активных объектов.</strong> Интегральная оценка и высокая экологичность не присваиваются.</div>
+{% elif integral.toxicity is none %}
+<div class="form-error" role="status"><strong>Недостаточно результатов качества.</strong> T и E не рассчитаны; пустые значения на диаграммах не заменяются нулями. <a href="/quality">Перейти к проверкам</a>.</div>
+{% endif %}
+<section class="stats-grid dashboard-stats" aria-label="Основные показатели снимка">
+    <div class="stat-card"><span>Активные объекты</span><strong>{{ raw.object_count }}</strong><a href="/objects?object_status=active">Каталог</a></div>
+    <div class="stat-card"><span>Общий объём</span><strong>{{ raw.total_bytes | filesize }}</strong><span>{{ normalized_value(raw.total_gb, 6) }} ГБ</span></div>
+    <div class="stat-card"><span>Токсичность T</span><strong>{{ normalized_value(integral.toxicity, 4) }}</strong><span>{{ integral.harrington_level or "Нет данных" }}</span></div>
+    <div class="stat-card"><span>Экологичность E</span><strong>{{ normalized_value(integral.eco_score, 4) }}</strong><span>E = 1 − T</span></div>
 </section>
 <section class="panel">
-    <div class="panel-heading">
-        <h2>Последние изменённые объекты</h2>
-        <a href="/objects">Весь каталог</a>
+    <h2>Качество, стоимость и энергия</h2>
+    <div class="details-list dashboard-details">
+        <div><dt>Компоненты</dt><dd>Tvol {{ normalized_value(normalized.volume, 4) }}; Tred {{ normalized_value(normalized.redundancy, 4) }}; Tact {{ normalized_value(normalized.relevance, 4) }}; Tq {{ normalized_value(normalized.quality, 4) }}</dd></div>
+        <div><dt>Качество и покрытие</dt><dd>{{ raw.failed_quality_results }} ошибок из {{ raw.checked_quality_results }} последних проверок; покрытие {{ normalized_value(snapshot.metrics.coverage.quality * 100, 1) }}%</dd></div>
+        <div><dt>Оценочная стоимость</dt><dd>{{ normalized_value(snapshot.metrics.economics.annual_cost_rub, 2) }} руб./год; {{ normalized_value(snapshot.metrics.economics.monthly_cost_rub, 2) }} руб./месяц</dd></div>
+        <div><dt>Оценочная энергия</dt><dd>{{ normalized_value(snapshot.metrics.energy.total_kwh_month, 4) }} кВт·ч/месяц при PUE {{ snapshot.metrics.energy.pue }}</dd></div>
     </div>
-    {% if recent_objects %}
-    <div class="table-wrapper">
-        <table>
-            <thead><tr><th>Название</th><th>Владелец</th><th>Статус</th><th>Изменён</th></tr></thead>
-            <tbody>
-            {% for object in recent_objects %}
-                <tr>
-                    <td class="object-title"><a href="/objects/{{ object.id }}">{{ object.title }}</a></td>
-                    <td>{{ object.owner.full_name }}</td>
-                    <td>{{ object_status_labels[object.status] }}</td>
-                    <td>{{ object.updated_at | datetime }}</td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% else %}
-    <p class="empty-state">Объектов пока нет.</p>
-    {% endif %}
+    <p class="muted">Стоимость и энергия — условный сценарий, а не измерение.</p>
 </section>
-{% if current_user.role.value in ["admin", "auditor"] %}
-<section class="panel">
-    <div class="panel-heading">
-        <h2>Последние события аудита</h2>
-        <a href="/admin/audit">Открыть журнал</a>
-    </div>
-    {% if recent_entries %}
-    <div class="table-wrapper">
-        <table>
-            <thead><tr><th>Время</th><th>Пользователь</th><th>Действие</th></tr></thead>
-            <tbody>
-            {% for entry in recent_entries %}
-                <tr>
-                    <td>{{ entry.created_at | datetime }}</td>
-                    <td>{{ entry.user.full_name if entry.user else "Система / неизвестный пользователь" }}</td>
-                    <td>{{ action_labels.get(entry.action, entry.action) }}</td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% else %}
-    <p class="empty-state">Событий аудита пока нет.</p>
+<div class="chart-grid">
+    <section class="panel chart-panel">
+        <h2>Четыре компонента токсичности</h2>
+        <div class="chart-container"><canvas id="components-chart" role="img" aria-label="Столбцы нормированных компонентов объёма, избыточности, актуальности и качества"></canvas></div>
+        <details><summary>Табличное представление</summary><div class="table-wrapper"><table>
+            <thead><tr><th>Компонент</th><th>Значение, доля</th></tr></thead>
+            <tbody><tr><td>Объём</td><td>{{ normalized_value(normalized.volume, 6) }}</td></tr><tr><td>Избыточность</td><td>{{ normalized_value(normalized.redundancy, 6) }}</td></tr><tr><td>Актуальность</td><td>{{ normalized_value(normalized.relevance, 6) }}</td></tr><tr><td>Качество</td><td>{{ normalized_value(normalized.quality, 6) }}</td></tr></tbody>
+        </table></div></details>
+    </section>
+    <section class="panel chart-panel">
+        <h2>Динамика T и объёма</h2>
+        <div class="chart-container"><canvas id="history-chart" role="img" aria-label="Динамика токсичности и объёма по сохранённым снимкам"></canvas></div>
+        <details><summary>Табличное представление</summary><div class="table-wrapper"><table>
+            <thead><tr><th>Снимок</th><th>T</th><th>Объём, ГБ</th></tr></thead>
+            <tbody>{% for item in history %}<tr><td>{{ item.calculated_at | datetime }}</td><td>{{ normalized_value(item.metrics.integral.toxicity, 6) }}</td><td>{{ normalized_value(item.metrics.raw.total_gb, 6) }}</td></tr>{% endfor %}</tbody>
+        </table></div></details>
+    </section>
+    {% if department_snapshots %}
+    <section class="panel chart-panel">
+        <h2>Объём по отделам</h2>
+        <div class="chart-container"><canvas id="departments-chart" role="img" aria-label="Объём активных данных по отделам в последних снимках"></canvas></div>
+        <details><summary>Табличное представление</summary><div class="table-wrapper"><table>
+            <thead><tr><th>Отдел</th><th>Снимок</th><th>Объём, ГБ</th></tr></thead>
+            <tbody>{% for department, item in department_snapshots %}<tr><td>{{ department.name }}</td><td>{{ item.calculated_at | datetime }}</td><td>{{ normalized_value(item.metrics.raw.total_gb, 6) }}</td></tr>{% endfor %}</tbody>
+        </table></div></details>
+    </section>
     {% endif %}
-</section>
+    <section class="panel chart-panel">
+        <h2>Дубликаты, версии, тёмные и архивные данные</h2>
+        <div class="chart-container"><canvas id="diagnostics-chart" role="img" aria-label="Объёмы дубликатов, старых версий, тёмных и архивных данных"></canvas></div>
+        <details><summary>Табличное представление</summary><div class="table-wrapper"><table>
+            <thead><tr><th>Категория</th><th>Объекты</th><th>Объём</th></tr></thead>
+            <tbody>
+                <tr><td>Неосновные дубликаты</td><td>{{ raw.duplicate_object_count }}</td><td>{{ raw.duplicate_bytes | filesize }}</td></tr>
+                <tr><td>Старые версии</td><td>{{ raw.old_version_object_count }}</td><td>{{ raw.old_version_bytes | filesize }}</td></tr>
+                <tr><td>Тёмные данные</td><td>{{ raw.dark_object_count }}</td><td>{{ raw.dark_bytes | filesize }}</td></tr>
+                <tr><td>Архивные данные</td><td>{{ normalized_value(raw.get('archived_object_count')) }}</td><td>{{ raw.get('archived_bytes') | filesize }}</td></tr>
+            </tbody>
+        </table></div></details>
+        {% if raw.get('archived_bytes') is none %}<p class="muted">В этом старом снимке архивные диагностические значения отсутствуют.</p>{% endif %}
+    </section>
+</div>
+<script type="application/json" id="dashboard-chart-data">{{ chart_data | tojson }}</script>
 {% endif %}
 {% endblock %}

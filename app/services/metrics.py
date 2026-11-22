@@ -1,6 +1,7 @@
 import math
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -252,6 +253,14 @@ def build_metrics(
             "total_gb": total_gb,
             "total_tb": total_tb,
             "average_size_bytes": total_bytes / object_count if object_count else 0,
+            "archived_object_count": sum(
+                item.status == ObjectStatus.ARCHIVED for item in objects
+            ),
+            "archived_bytes": sum(
+                object_size(item)
+                for item in objects
+                if item.status == ObjectStatus.ARCHIVED
+            ),
             "growth_absolute_bytes": (
                 total_bytes - previous_total_bytes
                 if previous_total_bytes is not None
@@ -342,23 +351,36 @@ def get_latest_snapshot(
     )
 
 
-def calculate_scope_metrics(
+@dataclass(frozen=True)
+class MetricCalculationState:
+    objects: Sequence[DataObject]
+    duplicate_links: Sequence[DuplicateLink]
+    quality_rules: Sequence[QualityRule]
+    quality_results: Sequence[QualityResult]
+    parameters: dict[str, Any]
+    evaluation_at: datetime
+
+
+def load_calculation_state(
     session: Session,
     *,
     scope_type: MetricScopeType = MetricScopeType.SYSTEM,
     scope_id: uuid.UUID | None = None,
     evaluation_at: datetime | None = None,
-    previous_snapshot: MetricSnapshot | None = None,
     parameters: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+) -> MetricCalculationState:
     evaluation_at = (evaluation_at or datetime.now(UTC)).astimezone(UTC)
-    filters = [DataObject.status == ObjectStatus.ACTIVE]
+    filters = [
+        DataObject.status.in_([ObjectStatus.ACTIVE, ObjectStatus.ARCHIVED])
+    ]
     if scope_type == MetricScopeType.DEPARTMENT:
         if scope_id is None:
             raise MetricServiceError("Для снимка отдела необходимо указать отдел.")
         filters.append(DataObject.department_id == scope_id)
     objects = list(session.scalars(select(DataObject).where(*filters)).all())
-    object_ids = [item.id for item in objects]
+    active_object_ids = [
+        item.id for item in objects if item.status == ObjectStatus.ACTIVE
+    ]
     duplicate_links: list[DuplicateLink] = []
     latest_results: list[QualityResult] = []
     quality_rules = list(
@@ -366,7 +388,7 @@ def calculate_scope_metrics(
             select(QualityRule).where(QualityRule.is_active.is_(True))
         ).all()
     )
-    if object_ids:
+    if active_object_ids:
         duplicate_links = list(
             session.scalars(
                 select(DuplicateLink).where(
@@ -374,8 +396,8 @@ def calculate_scope_metrics(
                         [DuplicateStatus.CONFIRMED, DuplicateStatus.DETECTED]
                     ),
                     or_(
-                        DuplicateLink.object_id.in_(object_ids),
-                        DuplicateLink.candidate_id.in_(object_ids),
+                        DuplicateLink.object_id.in_(active_object_ids),
+                        DuplicateLink.candidate_id.in_(active_object_ids),
                     ),
                 )
             ).all()
@@ -386,24 +408,58 @@ def calculate_scope_metrics(
                 select(QualityResult)
                 .join(latest, QualityResult.id == latest.c.id)
                 .where(
-                    QualityResult.object_id.in_(object_ids),
+                    QualityResult.object_id.in_(active_object_ids),
                     QualityResult.rule_id.in_([rule.id for rule in quality_rules]),
                 )
             ).all()
         )
-    if previous_snapshot is None:
-        previous_snapshot = get_latest_snapshot(session, scope_type, scope_id)
-    previous_total_bytes = (
-        previous_snapshot.metrics["raw"]["total_bytes"] if previous_snapshot else None
-    )
-    return build_metrics(
+    return MetricCalculationState(
         objects=objects,
         duplicate_links=duplicate_links,
         quality_rules=quality_rules,
         quality_results=latest_results,
         parameters=parameters or load_metric_parameters(session),
         evaluation_at=evaluation_at,
+    )
+
+
+def calculate_state_metrics(
+    state: MetricCalculationState, *, previous_total_bytes: int | None = None
+) -> dict[str, Any]:
+    return build_metrics(
+        objects=state.objects,
+        duplicate_links=state.duplicate_links,
+        quality_rules=state.quality_rules,
+        quality_results=state.quality_results,
+        parameters=state.parameters,
+        evaluation_at=state.evaluation_at,
         previous_total_bytes=previous_total_bytes,
+    )
+
+
+def calculate_scope_metrics(
+    session: Session,
+    *,
+    scope_type: MetricScopeType = MetricScopeType.SYSTEM,
+    scope_id: uuid.UUID | None = None,
+    evaluation_at: datetime | None = None,
+    previous_snapshot: MetricSnapshot | None = None,
+    parameters: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    state = load_calculation_state(
+        session,
+        scope_type=scope_type,
+        scope_id=scope_id,
+        evaluation_at=evaluation_at,
+        parameters=parameters,
+    )
+    if previous_snapshot is None:
+        previous_snapshot = get_latest_snapshot(session, scope_type, scope_id)
+    previous_total_bytes = (
+        previous_snapshot.metrics["raw"]["total_bytes"] if previous_snapshot else None
+    )
+    return calculate_state_metrics(
+        state, previous_total_bytes=previous_total_bytes
     )
 
 

@@ -12,6 +12,7 @@ from app.models.audit_log import AuditLog
 from app.models.data_object import DataObject, ObjectStatus
 from app.models.user import User, UserRole
 from app.services.catalog import change_object_status
+from app.services.metrics import create_metric_snapshots
 from app.services.storage import FileStorage
 from tests.helpers import (
     catalog_references,
@@ -395,7 +396,7 @@ def test_pagination_and_status_filter(
     assert "Найдено: 1" in archive.text
 
 
-def test_overview_uses_real_values(
+def test_overview_uses_saved_snapshot_values(
     client: TestClient,
     session_factory: sessionmaker[Session],
     file_storage: FileStorage,
@@ -421,14 +422,16 @@ def test_overview_uses_real_values(
                 new_status=ObjectStatus.ARCHIVED,
                 ip_address=None,
             )
+        with session.begin():
+            create_metric_snapshots(session, actor=session.get(User, steward.id))
     login(client, "owner")
 
     response = client.get("/")
 
     assert response.status_code == 200
     assert "Активные объекты" in response.text
-    assert "Архивные объекты" in response.text
-    assert "5 байт" in response.text
-    assert active.title in response.text
-    assert archived.title in response.text
-    assert "Токсичность" not in response.text
+    assert "Архивные данные" in response.text
+    assert "5 Б" in response.text
+    assert active.title not in response.text
+    assert archived.title not in response.text
+    assert "Токсичность T" in response.text
