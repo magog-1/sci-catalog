@@ -12,6 +12,7 @@ from app.models.duplicate import DuplicateStatus
 from app.models.metric import MetricSnapshot
 from app.models.quality import QualityResultStatus
 from app.models.user import User, UserRole
+from app.services.catalog import change_object_status
 from app.services.metrics import (
     build_metrics,
     calculate_state_metrics,
@@ -118,6 +119,26 @@ def test_duplicate_archive_forecast_matches_independent_numeric_example(
     assert item.forecast.bytes_reduction == 100_000_000
     assert item.forecast.annual_cost_reduction_rub == pytest.approx(0.12)
     assert item.forecast.energy_reduction_kwh_month == pytest.approx(0.00088704)
+
+    steward = create_user(session_factory, username="steward", role=UserRole.STEWARD)
+    with session_factory() as session:
+        with session.begin():
+            change_object_status(
+                session,
+                data_object=session.get(DataObject, duplicate_id),
+                actor=session.get(User, steward.id),
+                new_status=ObjectStatus.ARCHIVED,
+                ip_address=None,
+            )
+        actual_after = calculate_state_metrics(
+            load_calculation_state(session, evaluation_at=NOW)
+        )
+    assert actual_after["integral"]["toxicity"] == pytest.approx(
+        item.forecast.after_toxicity
+    )
+    assert before["integral"]["toxicity"] - actual_after["integral"]["toxicity"] == (
+        pytest.approx(item.forecast.delta_toxicity)
+    )
 
 
 def test_old_version_and_dark_object_forecasts(
