@@ -1,5 +1,6 @@
 from app.models.access_event import AccessEvent, AccessEventType
 from app.models.audit_log import AuditLog
+from app.models.backup import Backup, BackupStatus, BackupType
 from app.models.base import Base
 from app.models.category import Category
 from app.models.data_object import DataObject, ObjectStatus, ObjectType, SourceType
@@ -20,6 +21,9 @@ __all__ = [
     "AccessEvent",
     "AccessEventType",
     "AuditLog",
+    "Backup",
+    "BackupStatus",
+    "BackupType",
     "Base",
     "Category",
     "DataObject",

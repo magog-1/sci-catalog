@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request, status
@@ -8,10 +9,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import AppSettings
+from app.database import get_session_factory
 from app.logging_config import configure_logging
 from app.routes import (
     audit,
     auth,
+    backups,
     deletion,
     duplicates,
     health,
@@ -29,6 +32,7 @@ from app.routes import (
 from app.routes import (
     settings as settings_routes,
 )
+from app.services.backups import has_active_operation
 from app.ui import render_template
 
 logger = logging.getLogger(__name__)
@@ -71,7 +75,27 @@ def create_app() -> FastAPI:
     application.include_router(users.router)
     application.include_router(audit.router)
     application.include_router(search.router)
+    application.include_router(backups.router)
     application.include_router(health.router)
+
+    @application.middleware("http")
+    async def block_writes_during_backup(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            with get_session_factory()() as session:
+                operation_active = has_active_operation(session)
+            if operation_active:
+                return JSONResponse(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    content={
+                        "detail": "Выполняется backup/restore. "
+                        "Изменение данных временно заблокировано."
+                    },
+                    headers={"Retry-After": "5"},
+                )
+        return await call_next(request)
 
     @application.exception_handler(StarletteHTTPException)
     async def handle_http_exception(

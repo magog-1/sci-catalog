@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Резервные копии</h1>
+        <p>Полные и инкрементальные архивы PostgreSQL и зашифрованных файлов. Elasticsearch в архив не включается.</p>
+    </div>
+    {% if not active_operation %}
+    <div class="page-actions">
+        <a class="button" href="/admin/backups/new?type=full">Создать полный backup</a>
+        <a class="button button-secondary" href="/admin/backups/new?type=incremental">Создать инкрементальный backup</a>
+    </div>
+    {% endif %}
+</div>
+{% if active_operation %}
+<div class="flash flash-error" role="status">Выполняется операция backup/restore. Новые изменяющие запросы временно блокируются. Если процесс аварийно завершился, следуйте инструкции README для обработки in_progress.</div>
+{% endif %}
+<section class="panel">
+    <h2>Реестр архивов</h2>
+    <p>Проверка подтверждает только целостность и состав архива. Она не выполняет и не подтверждает восстановление.</p>
+    {% if backups %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Время</th><th>Тип</th><th>Статус</th><th>Parent</th><th>Размер</th><th>SHA-256</th><th>Действия</th></tr></thead>
+            <tbody>
+            {% for backup in backups %}
+            <tr>
+                <td>{{ backup.created_at|datetime }}</td>
+                <td>{{ backup_type_labels[backup.backup_type] }}</td>
+                <td><span class="badge">{{ backup_status_labels[backup.status] }}</span>{% if backup.error_message %}<br><small class="muted">{{ backup.error_message }}</small>{% endif %}</td>
+                <td>{% if backup.parent %}<a class="breakable" href="/admin/backups/{{ backup.parent.id }}">{{ backup.parent.id }}</a>{% else %}—{% endif %}</td>
+                <td>{{ backup.size_bytes|filesize }}</td>
+                <td class="breakable">{{ backup.sha256 or "—" }}</td>
+                <td><a href="/admin/backups/{{ backup.id }}">Подробнее</a>{% if backup.status.value in ["completed", "restored"] %}<br><a href="/admin/backups/{{ backup.id }}/download">Скачать</a>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">Архивы ещё не созданы.</p>
+    {% endif %}
+</section>
+{% endblock %}

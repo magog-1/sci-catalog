@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Создание {{ "полного" if backup_type == "full" else "инкрементального" }} backup</h1>
+        <p>Операция синхронная и может занять время. На её период новые изменяющие запросы приложения блокируются.</p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel">
+    {% if backup_type == "full" %}
+    <p>Архив будет содержать новый дамп PostgreSQL, все текущие зашифрованные файлы и полный files_state.</p>
+    {% else %}
+    <p>Архив будет содержать новый дамп PostgreSQL, только новые или изменённые файлы относительно последнего completed backup, список удалённых путей и полный files_state.</p>
+    {% endif %}
+    <p>Файлы копируются без расшифровки. DATA_ENCRYPTION_KEY, .env и поисковый индекс не включаются. Сохраняйте ключ шифрования отдельно.</p>
+    <p>Созданный архив автоматически проверяется по SHA-256 и составу. Это не является проверкой восстановления.</p>
+    <form class="form-stack" method="post" action="/admin/backups/create">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="backup_type" value="{{ backup_type }}">
+        <div class="field confirmation-field">
+            <label><input type="checkbox" name="confirm" value="true" required> Подтверждаю создание backup и временную блокировку записи</label>
+        </div>
+        <div class="form-actions">
+            <button class="button" type="submit">Создать backup</button>
+            <a class="button button-secondary" href="/admin/backups">Отмена</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

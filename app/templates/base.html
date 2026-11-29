@@ -32,6 +32,7 @@
             <a href="/admin/users" {% if page_title in ["Пользователи", "Создание пользователя", "Редактирование пользователя"] %}aria-current="page"{% endif %}>Пользователи</a>
             <a href="/admin/settings" {% if page_title == "Настройки расчётов" %}aria-current="page"{% endif %}>Настройки расчётов</a>
             <a href="/admin/search" {% if page_title == "Поисковый индекс" %}aria-current="page"{% endif %}>Поисковый индекс</a>
+            <a href="/admin/backups" {% if page_title in ["Резервные копии", "Создание backup", "Сведения о backup"] %}aria-current="page"{% endif %}>Резервные копии</a>
             {% endif %}
             {% if current_user.role.value in ["admin", "auditor"] %}
             <a href="/admin/audit" {% if page_title == "Аудит" %}aria-current="page"{% endif %}>Аудит</a>

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Сведения о backup</h1>
+        <p class="breakable">{{ backup.id }}</p>
+    </div>
+    <div class="page-actions">
+        {% if backup.status.value in ["completed", "restored"] %}<a class="button button-secondary" href="/admin/backups/{{ backup.id }}/download">Скачать архив</a>{% endif %}
+        <a class="button button-secondary" href="/admin/backups">К списку</a>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel">
+    <h2>Реестр</h2>
+    <dl class="details-list">
+        <div><dt>Тип</dt><dd>{{ backup_type_labels[backup.backup_type] }}</dd></div>
+        <div><dt>Статус</dt><dd>{{ backup_status_labels[backup.status] }}</dd></div>
+        <div><dt>Parent</dt><dd>{% if backup.parent %}<a href="/admin/backups/{{ backup.parent.id }}">{{ backup.parent.id }}</a>{% else %}—{% endif %}</dd></div>
+        <div><dt>Создал</dt><dd>{{ backup.creator.full_name }}</dd></div>
+        <div><dt>Создан</dt><dd>{{ backup.created_at|datetime }}</dd></div>
+        <div><dt>Завершён</dt><dd>{{ backup.completed_at|datetime }}</dd></div>
+        <div><dt>Размер</dt><dd>{{ backup.size_bytes|filesize }}</dd></div>
+        <div><dt>SHA-256</dt><dd class="breakable">{{ backup.sha256 or "—" }}</dd></div>
+        <div><dt>Версия формата</dt><dd>{{ backup.format_version }}</dd></div>
+        {% if backup.error_message %}<div><dt>Ошибка</dt><dd>{{ backup.error_message }}</dd></div>{% endif %}
+    </dl>
+</section>
+{% if manifest %}
+<section class="panel">
+    <h2>Manifest</h2>
+    <dl class="details-list">
+        <div><dt>Версия схемы</dt><dd>{{ manifest.schema_version or "—" }}</dd></div>
+        <div><dt>Дамп</dt><dd>{{ manifest.dump.name }}</dd></div>
+        <div><dt>SHA-256 дампа</dt><dd class="breakable">{{ manifest.dump.sha256 }}</dd></div>
+        <div><dt>Файлов в files_state</dt><dd>{{ manifest.files_state|length }}</dd></div>
+        <div><dt>Файлов включено</dt><dd>{{ manifest.included_files|length }}</dd></div>
+        <div><dt>Файлов удалено</dt><dd>{{ manifest.deleted_files|length }}</dd></div>
+    </dl>
+    {% if included_preview %}
+    <h3>Включённые файлы{% if manifest.included_files|length > 100 %} (первые 100){% endif %}</h3>
+    <div class="table-wrapper"><table><thead><tr><th>Относительный путь</th><th>Размер</th><th>SHA-256 зашифрованного файла</th></tr></thead><tbody>
+    {% for entry in included_preview %}<tr><td class="breakable">{{ entry.path }}</td><td>{{ entry.size_bytes|filesize }}</td><td class="breakable">{{ entry.sha256 }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+    {% if deleted_preview %}
+    <h3>Удалённые пути{% if manifest.deleted_files|length > 100 %} (первые 100){% endif %}</h3>
+    <ul>{% for path in deleted_preview %}<li class="breakable">{{ path }}</li>{% endfor %}</ul>
+    {% endif %}
+</section>
+{% endif %}
+{% if backup.status.value in ["completed", "restored"] %}
+<section class="panel">
+    <h2>Проверка целостности</h2>
+    <p>Проверяются SHA-256 архива и компонентов, безопасность имён, обязательные файлы, соответствие manifest и наличие parent. PostgreSQL и файлы приложения не изменяются. <strong>Проверка не является тестом восстановления.</strong></p>
+    <form method="post" action="/admin/backups/{{ backup.id }}/verify">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button" type="submit">Проверить архив</button>
+    </form>
+</section>
+{% endif %}
+{% endblock %}

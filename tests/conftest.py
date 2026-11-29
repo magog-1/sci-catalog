@@ -22,6 +22,7 @@ os.environ.setdefault(
 from app.config import DatabaseSettings, get_settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.services.backups import BackupService, get_backup_service  # noqa: E402
 from app.services.search import get_search_service  # noqa: E402
 from app.services.storage import FileStorage, get_file_storage  # noqa: E402
 from tests.helpers import FakeSearchService  # noqa: E402
@@ -112,7 +113,7 @@ def client(
     with session_factory() as session:
         session.execute(
             text(
-                "TRUNCATE TABLE access_events, data_objects, import_jobs, "
+                "TRUNCATE TABLE backups, access_events, data_objects, import_jobs, "
                 "metric_snapshots, system_settings, audit_logs, users, "
                 "departments, categories RESTART IDENTITY CASCADE"
             )
@@ -122,3 +123,25 @@ def client(
     test_client.cookies.clear()
     application.dependency_overrides.clear()
     application.dependency_overrides[get_db] = application.state.db_override
+
+
+@pytest.fixture
+def backup_service(
+    application: FastAPI,
+    client: TestClient,
+    file_storage: FileStorage,
+    tmp_path: Path,
+) -> Iterator[BackupService]:
+    def dump_database(destination: Path) -> None:
+        destination.write_bytes(b"PGDMP\x00test-only-custom-dump")
+
+    service = BackupService(
+        backup_root=tmp_path / "backup-archives",
+        storage_root=file_storage.root,
+        database=DatabaseSettings(),
+        pg_dump_timeout_seconds=5,
+        dump_runner=dump_database,
+    )
+    application.dependency_overrides[get_backup_service] = lambda: service
+    yield service
+    application.dependency_overrides.pop(get_backup_service, None)
