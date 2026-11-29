@@ -116,7 +116,7 @@ class BackupService:
                 command,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
                 timeout=self.pg_dump_timeout_seconds,
                 check=False,
                 env=environment,
