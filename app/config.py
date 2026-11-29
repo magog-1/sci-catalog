@@ -70,6 +70,15 @@ class StorageSettings(BaseSettings):
     max_upload_size_bytes: int = Field(default=100 * 1024 * 1024, ge=1)
 
 
+class BackupSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="BACKUP_", env_file=".env", extra="ignore"
+    )
+
+    storage_path: str = "/app/backups"
+    pg_dump_timeout_seconds: int = Field(default=300, ge=1, le=3600)
+
+
 class ImportSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="IMPORT_", env_file=".env", extra="ignore"
@@ -94,6 +103,7 @@ class Settings(BaseSettings):
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     elasticsearch: ElasticsearchSettings = Field(default_factory=ElasticsearchSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
+    backup: BackupSettings = Field(default_factory=BackupSettings)
     imports: ImportSettings = Field(default_factory=ImportSettings)
 
 
