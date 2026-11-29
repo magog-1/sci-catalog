@@ -6,6 +6,7 @@ from fastapi import Request, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from app.models.backup import BackupStatus, BackupType
 from app.models.data_object import ObjectStatus, ObjectType, SourceType
 from app.models.import_job import ImportJobStatus, ImportSourceType
 from app.models.user import UserRole
@@ -54,6 +55,22 @@ ACTION_LABELS = {
     "import.completed": "Завершение импорта",
     "search.reindex_started": "Запуск полной переиндексации",
     "search.reindex_finished": "Результат полной переиндексации",
+    "backup.create_started": "Запуск создания backup",
+    "backup.create_finished": "Результат создания backup",
+    "backup.verification_finished": "Проверка целостности backup",
+    "backup.downloaded": "Скачивание backup",
+    "backup.marked_failed": "Зависший backup отмечен сбойным",
+}
+BACKUP_TYPE_LABELS = {
+    BackupType.FULL: "Полный",
+    BackupType.INCREMENTAL: "Инкрементальный",
+}
+BACKUP_STATUS_LABELS = {
+    BackupStatus.IN_PROGRESS: "Выполняется",
+    BackupStatus.COMPLETED: "Завершён",
+    BackupStatus.FAILED: "Ошибка",
+    BackupStatus.RESTORING: "Восстанавливается",
+    BackupStatus.RESTORED: "Восстановлен",
 }
 OBJECT_TYPE_LABELS = {
     ObjectType.PREPRINT: "Препринт",
@@ -103,12 +120,12 @@ def normalized_value(value: float | int | None, digits: int = 4) -> str:
     return f"{value:.{digits}f}"
 
 
-templates = Jinja2Templates(
-    directory=Path(__file__).resolve().parent / "templates"
-)
+templates = Jinja2Templates(directory=Path(__file__).resolve().parent / "templates")
 templates.env.globals["normalized_value"] = normalized_value
 templates.env.globals["role_labels"] = ROLE_LABELS
 templates.env.globals["action_labels"] = ACTION_LABELS
+templates.env.globals["backup_type_labels"] = BACKUP_TYPE_LABELS
+templates.env.globals["backup_status_labels"] = BACKUP_STATUS_LABELS
 templates.env.globals["object_type_labels"] = OBJECT_TYPE_LABELS
 templates.env.globals["source_type_labels"] = SOURCE_TYPE_LABELS
 templates.env.globals["object_status_labels"] = OBJECT_STATUS_LABELS
