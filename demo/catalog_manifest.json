@@ -1,0 +1,574 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-02T22:45:37.564897+00:00",
+  "departments": {
+    "Анализ данных": {
+      "arxiv_category": "cs.CL",
+      "ids": [
+        "2012.10187v1",
+        "2012.13004v1",
+        "2012.13190v2",
+        "2012.13391v2",
+        "2012.14312v1",
+        "1904.07904v1",
+        "1904.08051v1",
+        "1904.08075v1",
+        "1905.02869v1",
+        "1905.02925v1",
+        "1905.01958v1",
+        "1905.01973v1",
+        "1905.01984v1",
+        "1905.01998v1",
+        "1905.02019v1",
+        "1904.12213v1",
+        "1904.08109v1",
+        "1905.00422v1",
+        "1904.12550v1",
+        "1906.00790v2",
+        "1906.01157v2",
+        "1906.01161v2",
+        "1906.01185v1",
+        "1906.01243v1",
+        "1906.01268v1",
+        "1906.01282v1",
+        "1906.01359v1",
+        "1906.01617v1",
+        "1906.01726v1",
+        "1906.00579v3",
+        "1906.01472v2",
+        "1906.01573v1",
+        "2005.13421v1",
+        "2005.14627v1",
+        "2006.00459v1",
+        "2006.00533v1",
+        "2006.00609v1",
+        "2006.00632v2",
+        "2006.00052v1",
+        "2006.00591v2",
+        "2006.05477v1",
+        "2006.05113v2",
+        "2006.05165v1",
+        "2006.04702v3",
+        "2005.11344v1",
+        "2005.11729v2",
+        "2005.13170v1",
+        "2005.13804v1",
+        "2005.13485v3",
+        "2006.02120v1",
+        "2006.01854v1",
+        "2006.01912v1",
+        "2006.01997v1",
+        "2006.01112v2",
+        "2006.01203v1"
+      ]
+    },
+    "Физика и астрономия": {
+      "arxiv_category": "astro-ph.CO",
+      "ids": [
+        "1904.07905v1",
+        "1905.02739v2",
+        "1905.02555v3",
+        "1905.02278v3",
+        "1904.13265v2",
+        "1904.07610v1",
+        "1905.00375v2",
+        "1905.00436v2",
+        "1904.12703v1",
+        "1904.12864v3",
+        "1904.12440v1",
+        "1904.13378v2",
+        "2005.14677v1",
+        "2006.04995v2",
+        "2006.04209v1",
+        "2006.04653v2",
+        "2005.13126v1",
+        "2006.01838v1",
+        "2006.00981v2",
+        "2006.01407v2",
+        "2008.02694v2",
+        "2008.02266v3",
+        "2008.04035v1",
+        "2007.07956v1",
+        "2007.10456v1",
+        "2007.10472v1",
+        "2008.06421v1",
+        "2006.08116v1",
+        "2007.04910v1",
+        "2007.07785v2",
+        "2007.07253v2",
+        "2008.01381v1",
+        "2008.00452v2",
+        "2007.02920v1",
+        "2007.01889v2",
+        "2007.13907v2",
+        "2007.14335v2",
+        "2007.12710v2",
+        "2007.14114v2",
+        "2007.04256v2",
+        "2007.04507v1",
+        "2007.03705v2",
+        "2010.02997v1",
+        "2006.02838v3",
+        "2009.14698v1",
+        "2009.14199v1",
+        "2008.08378v1",
+        "2009.11298v1",
+        "1810.03227v4",
+        "2008.02639v1",
+        "1806.07902v1",
+        "2004.00013v2",
+        "2012.10513v1",
+        "2009.02387v1",
+        "2009.08974v2"
+      ]
+    },
+    "Биоинформатика": {
+      "arxiv_category": "q-bio.QM",
+      "ids": [
+        "2005.11454v1",
+        "2006.00813v1",
+        "2008.03322v1",
+        "2008.03493v1",
+        "2007.07886v2",
+        "2008.06367v1",
+        "2008.05377v1",
+        "2007.05401v1",
+        "2007.15476v2",
+        "2007.14542v1",
+        "2007.15422v1",
+        "2011.00304v1",
+        "2010.06245v1",
+        "2010.16403v3",
+        "2010.12065v1",
+        "2009.11241v1",
+        "2009.05453v1",
+        "1807.09728v2",
+        "1807.10595v1",
+        "1808.01249v2",
+        "1808.01971v1",
+        "1809.08443v1",
+        "1809.02872v1",
+        "1808.03642v1",
+        "1808.03672v1",
+        "1810.01243v2",
+        "1807.08915v3",
+        "1807.09247v3",
+        "1806.06412v1",
+        "1805.12311v2",
+        "1806.08582v1",
+        "1806.07341v1",
+        "1901.07963v1",
+        "1812.11884v1",
+        "1901.03463v1",
+        "1811.08866v2",
+        "1812.07421v2",
+        "1811.07560v2",
+        "1810.04274v1",
+        "1901.10227v1",
+        "1902.06151v1",
+        "1902.06247v1",
+        "1901.10545v1",
+        "1902.10700v1",
+        "1902.10168v1",
+        "1902.00486v1",
+        "1902.00352v1",
+        "1902.09746v1",
+        "1902.07942v4",
+        "1805.05008v2",
+        "1805.04107v2",
+        "1805.00674v1",
+        "1810.07743v3",
+        "1810.11306v1",
+        "1810.11522v1"
+      ]
+    },
+    "Вычислительные методы": {
+      "arxiv_category": "math.OC",
+      "ids": [
+        "2012.11453v1",
+        "2012.13022v1",
+        "2012.11755v1",
+        "2012.14017v1",
+        "2012.14074v1",
+        "1905.02922v1",
+        "1904.12063v1",
+        "1904.07591v1",
+        "1904.07600v1",
+        "1904.13054v1",
+        "1904.13067v1",
+        "1906.01115v3",
+        "1906.01133v2",
+        "1906.01339v2",
+        "1906.00506v3",
+        "2005.13378v2",
+        "2006.00428v2",
+        "2006.00475v3",
+        "2006.00611v1",
+        "2006.00103v1",
+        "2006.04280v1",
+        "2005.11788v1",
+        "2005.13269v1",
+        "2005.13428v1",
+        "2006.01714v3",
+        "2006.01740v1",
+        "2006.01743v1",
+        "2008.03243v1",
+        "2008.03707v1",
+        "2007.09914v1",
+        "2007.09978v2",
+        "2007.10271v1",
+        "2007.09753v2",
+        "2007.10142v1",
+        "2008.06546v2",
+        "2008.06845v1",
+        "2007.12428v1",
+        "2008.05917v1",
+        "2008.06016v1",
+        "2006.06733v1",
+        "2006.08048v1",
+        "2006.05733v1",
+        "2007.05507v1",
+        "2007.05209v2",
+        "2007.05222v2",
+        "2007.08086v1",
+        "2007.08548v1",
+        "2007.08645v1",
+        "2007.07009v1",
+        "2008.01296v3",
+        "2007.15158v1",
+        "2007.15265v1",
+        "2006.16936v2",
+        "2007.01996v4",
+        "2007.02547v1"
+      ]
+    }
+  },
+  "metadata_only_ids": [
+    "2007.02547v1"
+  ],
+  "version_families": [
+    {
+      "primary_id": "2012.13190v2",
+      "base_id": "2012.13190",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "2012.13391v2",
+      "base_id": "2012.13391",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "1906.00790v2",
+      "base_id": "1906.00790",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "1906.01157v2",
+      "base_id": "1906.01157",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "1906.01161v2",
+      "base_id": "1906.01161",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "1906.00579v3",
+      "base_id": "1906.00579",
+      "selected_versions": [
+        1,
+        3
+      ]
+    },
+    {
+      "primary_id": "1906.01472v2",
+      "base_id": "1906.01472",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "2006.00632v2",
+      "base_id": "2006.00632",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "2006.00591v2",
+      "base_id": "2006.00591",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "2006.05113v2",
+      "base_id": "2006.05113",
+      "selected_versions": [
+        1,
+        2
+      ]
+    },
+    {
+      "primary_id": "2006.04702v3",
+      "base_id": "2006.04702",
+      "selected_versions": [
+        1,
+        3
+      ]
+    },
+    {
+      "primary_id": "2005.11729v2",
+      "base_id": "2005.11729",
+      "selected_versions": [
+        1,
+        2
+      ]
+    }
+  ],
+  "openalex": {
+    "enrichment_ids": [
+      "2012.13190v2",
+      "2012.13391v2",
+      "1906.00790v2",
+      "1906.01157v2",
+      "1906.01161v2",
+      "1906.00579v3",
+      "1906.01472v2",
+      "2006.00632v2",
+      "2006.00591v2",
+      "2006.05113v2",
+      "2006.04702v3",
+      "2005.11729v2",
+      "2012.10187v1",
+      "2012.13004v1",
+      "2012.14312v1",
+      "1904.07904v1",
+      "1904.08051v1",
+      "1904.08075v1",
+      "1905.02869v1",
+      "1905.02925v1",
+      "1905.01958v1",
+      "1905.01973v1",
+      "1905.01984v1",
+      "1905.01998v1",
+      "1905.02019v1",
+      "1904.12213v1",
+      "1904.08109v1",
+      "1905.00422v1",
+      "1904.12550v1",
+      "1906.01185v1"
+    ],
+    "alternatives": [
+      {
+        "arxiv_id": "2012.13190v2",
+        "work_id": "https://openalex.org/W3116343491",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/2012.13190"
+      },
+      {
+        "arxiv_id": "2012.13391v2",
+        "work_id": "https://openalex.org/W3173803111",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/2012.13391"
+      },
+      {
+        "arxiv_id": "1906.00790v2",
+        "work_id": "https://openalex.org/W2947991565",
+        "location_id": "https://openalex.org/S4393915740",
+        "pdf_url": "https://www.aclweb.org/anthology/P19-1242.pdf"
+      },
+      {
+        "arxiv_id": "1906.01157v2",
+        "work_id": "https://openalex.org/W2984124903",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1906.01157"
+      },
+      {
+        "arxiv_id": "1906.01161v2",
+        "work_id": "https://openalex.org/W2949044118",
+        "location_id": "https://openalex.org/S7407087812",
+        "pdf_url": "https://www.aclweb.org/anthology/W19-3817.pdf"
+      },
+      {
+        "arxiv_id": "1906.00579v3",
+        "work_id": "https://openalex.org/W3009035583",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1906.00579"
+      },
+      {
+        "arxiv_id": "1906.01472v2",
+        "work_id": "https://openalex.org/W2948211827",
+        "location_id": "https://openalex.org/S4393915740",
+        "pdf_url": "https://www.aclweb.org/anthology/P19-1062.pdf"
+      },
+      {
+        "arxiv_id": "2006.00632v2",
+        "work_id": "https://openalex.org/W3031882196",
+        "location_id": "https://openalex.org/S4306419219",
+        "pdf_url": "https://www.aclweb.org/anthology/2020.coling-main.603.pdf"
+      },
+      {
+        "arxiv_id": "2006.00591v2",
+        "work_id": "https://openalex.org/W3030150652",
+        "location_id": null,
+        "pdf_url": "https://www.aclweb.org/anthology/2020.nli-1.4.pdf"
+      },
+      {
+        "arxiv_id": "2006.05113v2",
+        "work_id": "https://openalex.org/W3035448776",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/2006.05113"
+      },
+      {
+        "arxiv_id": "2006.04702v3",
+        "work_id": "https://openalex.org/W3034080136",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/2006.04702"
+      },
+      {
+        "arxiv_id": "2005.11729v2",
+        "work_id": "https://openalex.org/W3035084718",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/2005.11729"
+      },
+      {
+        "arxiv_id": "2012.10187v1",
+        "work_id": "https://openalex.org/W3113906887",
+        "location_id": "https://openalex.org/S4306419219",
+        "pdf_url": "https://www.aclweb.org/anthology/2020.coling-main.562.pdf"
+      },
+      {
+        "arxiv_id": "2012.13004v1",
+        "work_id": "https://openalex.org/W3114896262",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/2012.13004"
+      },
+      {
+        "arxiv_id": "2012.14312v1",
+        "work_id": "https://openalex.org/W4293451300",
+        "location_id": "https://openalex.org/S148307540",
+        "pdf_url": "https://www.ecologyandsociety.org/vol27/iss3/art21/ES-2022-13374.pdf"
+      },
+      {
+        "arxiv_id": "1904.07904v1",
+        "work_id": "https://openalex.org/W2937331945",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1904.07904"
+      },
+      {
+        "arxiv_id": "1904.08051v1",
+        "work_id": "https://openalex.org/W2964205882",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1904.08051"
+      },
+      {
+        "arxiv_id": "1904.08075v1",
+        "work_id": "https://openalex.org/W2972448360",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1904.08075"
+      },
+      {
+        "arxiv_id": "1905.02869v1",
+        "work_id": "https://openalex.org/W2947231783",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1905.02869"
+      },
+      {
+        "arxiv_id": "1905.02925v1",
+        "work_id": "https://openalex.org/W2944663535",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1905.02925"
+      },
+      {
+        "arxiv_id": "1905.01958v1",
+        "work_id": "https://openalex.org/W2944332788",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1905.01958"
+      },
+      {
+        "arxiv_id": "1905.01973v1",
+        "work_id": "https://openalex.org/W2942856035",
+        "location_id": "https://openalex.org/S7407088860",
+        "pdf_url": "https://www.aclweb.org/anthology/D19-5516.pdf"
+      },
+      {
+        "arxiv_id": "1905.01984v1",
+        "work_id": "https://openalex.org/W3015633916",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1905.01984"
+      },
+      {
+        "arxiv_id": "1905.01998v1",
+        "work_id": "https://openalex.org/W2908709331",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1905.01998"
+      },
+      {
+        "arxiv_id": "1905.02019v1",
+        "work_id": "https://openalex.org/W2943335919",
+        "location_id": "https://openalex.org/S4306400194",
+        "pdf_url": "https://arxiv.org/pdf/1905.02019"
+      }
+    ]
+  },
+  "duplicate_decisions": [
+    {
+      "decision": "confirmed",
+      "match_type": "doi",
+      "arxiv_id": "2012.13190v2",
+      "openalex_arxiv_id": "2012.13190v2",
+      "golden": "arxiv",
+      "rationale": "Обе записи описывают одну работу и один OpenAlex work; основной записью оставлен явно выбранный arXiv v2."
+    },
+    {
+      "decision": "rejected",
+      "match_type": "fuzzy_title",
+      "arxiv_id": "2006.08048v1",
+      "demo_key": "fuzzy-rejected-report",
+      "rationale": "Похожее название принадлежит специально созданному производному текстовому отчёту, а не копии публикации."
+    }
+  ],
+  "demo_scenarios": {
+    "fuzzy_rejected_report": {
+      "demo_key": "fuzzy-rejected-report",
+      "source_id": "2006.08048v1"
+    },
+    "dark_retention_report": {
+      "demo_key": "dark-retention-report",
+      "source_id": "2012.13391v2",
+      "age_days": 400
+    },
+    "archived_report": {
+      "demo_key": "archived-report",
+      "source_id": "1906.00790v2"
+    },
+    "incremental_report": {
+      "demo_key": "incremental-report",
+      "source_id": "1906.01157v2"
+    }
+  },
+  "limits": {
+    "primary_count": 220,
+    "version_family_count": 12,
+    "files_per_family": 2
+  }
+}
