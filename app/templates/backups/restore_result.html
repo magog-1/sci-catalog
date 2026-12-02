@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>{{ "Восстановление завершено" if result.reindex_completed else "Данные восстановлены, требуется переиндексация" }}</h1>
+        <p>Старая пользовательская сессия завершена. Войдите учётной записью из восстановленного состояния.</p>
+    </div>
+</div>
+{% if result.warning %}<div class="form-error" role="alert">{{ result.warning }}</div>{% endif %}
+<section class="panel">
+    <h2>Фактический результат</h2>
+    <dl class="details-list">
+        <div><dt>Выбранная точка</dt><dd class="breakable">{{ result.backup_id }}</dd></div>
+        <div><dt>Создание точки</dt><dd>{{ result.backup_created_at|datetime }}</dd></div>
+        <div><dt>PostgreSQL</dt><dd>Восстановлена из дампа выбранной точки</dd></div>
+        <div><dt>Файлы</dt><dd>Состав, размеры и SHA-256 совпадают с files_state</dd></div>
+        <div><dt>Elasticsearch</dt><dd>{{ "Полностью перестроен; идентификаторы документов совпадают с PostgreSQL" if result.reindex_completed else "Требуется повторная полная переиндексация" }}</dd></div>
+        <div><dt>Защитный full</dt><dd class="breakable">{{ result.safety_backup_id }}</dd></div>
+        <div><dt>Время восстановления</dt><dd>{{ result.restored_at|datetime }}</dd></div>
+    </dl>
+    <p><a class="button" href="/login">Перейти ко входу</a></p>
+</section>
+{% endblock %}
+
+{% block public_content %}{{ self.content() }}{% endblock %}

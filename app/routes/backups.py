@@ -12,8 +12,10 @@ from app.routes.auth import client_ip
 from app.services.backups import (
     BackupService,
     BackupServiceError,
+    RestoreService,
     get_backup,
     get_backup_service,
+    get_restore_service,
     has_active_operation,
     list_backups,
 )
@@ -25,6 +27,28 @@ router = APIRouter(
     dependencies=[Depends(require_roles(UserRole.ADMIN))],
 )
 BackupServiceDep = Annotated[BackupService, Depends(get_backup_service)]
+RestoreServiceDep = Annotated[RestoreService, Depends(get_restore_service)]
+
+
+def render_restore_form(
+    request: Request,
+    backup: Backup,
+    chain: list[Backup],
+    *,
+    error: str | None = None,
+    status_code: int = status.HTTP_200_OK,
+) -> HTMLResponse:
+    return render_template(
+        request,
+        "backups/restore.html",
+        {
+            "page_title": "Восстановление системы",
+            "backup": backup,
+            "chain": chain,
+            "error": error,
+        },
+        status_code=status_code,
+    )
 
 
 def backup_or_404(session: Session, backup_id: uuid.UUID) -> Backup:
@@ -155,6 +179,88 @@ def backup_details_page(
             ),
             "error": error,
         },
+    )
+
+
+@router.get("/{backup_id}/restore", response_class=HTMLResponse)
+def restore_backup_page(
+    request: Request,
+    session: SessionDep,
+    service: RestoreServiceDep,
+    backup_id: uuid.UUID,
+) -> HTMLResponse:
+    backup = backup_or_404(session, backup_id)
+    try:
+        chain = service.get_restore_chain(session, backup_id)
+    except BackupServiceError as exc:
+        return render_restore_form(
+            request,
+            backup,
+            [backup],
+            error=str(exc),
+            status_code=exc.status_code,
+        )
+    return render_restore_form(request, backup, chain)
+
+
+@router.post(
+    "/{backup_id}/restore",
+    response_class=HTMLResponse,
+    response_model=None,
+    dependencies=[Depends(csrf_protect)],
+)
+def restore_backup_action(
+    request: Request,
+    session: SessionDep,
+    service: RestoreServiceDep,
+    actor: CurrentUserDep,
+    backup_id: uuid.UUID,
+    confirmation: Annotated[str, Form()],
+) -> HTMLResponse:
+    backup = backup_or_404(session, backup_id)
+    if confirmation.strip() != str(backup_id):
+        return render_restore_form(
+            request,
+            backup,
+            service.get_restore_chain(session, backup_id),
+            error="Введите полный UUID выбранного backup для подтверждения.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        result = service.restore(
+            session,
+            actor=actor,
+            backup_id=backup_id,
+            ip_address=client_ip(request),
+        )
+    except BackupServiceError as exc:
+        session.rollback()
+        backup = backup_or_404(session, backup_id)
+        try:
+            chain = service.get_restore_chain(session, backup_id)
+        except BackupServiceError:
+            chain = [backup]
+        return render_restore_form(
+            request,
+            backup,
+            chain,
+            error=str(exc),
+            status_code=exc.status_code,
+        )
+    request.session.clear()
+    request.state.current_user = None
+    return render_template(
+        request,
+        "backups/restore_result.html",
+        {
+            "page_title": "Результат восстановления",
+            "result": result,
+        },
+        status_code=(
+            status.HTTP_200_OK
+            if result.reindex_completed
+            else status.HTTP_503_SERVICE_UNAVAILABLE
+        ),
     )
 
 

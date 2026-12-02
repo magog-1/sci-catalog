@@ -33,6 +33,7 @@ from app.routes import (
     settings as settings_routes,
 )
 from app.services.backups import has_active_operation
+from app.services.maintenance import maintenance_state
 from app.ui import render_template
 
 logger = logging.getLogger(__name__)
@@ -79,10 +80,22 @@ def create_app() -> FastAPI:
     application.include_router(health.router)
 
     @application.middleware("http")
-    async def block_writes_during_backup(
+    async def block_requests_during_backup_or_restore(
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
+        if maintenance_state.active and request.url.path not in {
+            "/health/live",
+            "/health/ready",
+        }:
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={
+                    "detail": "Выполняется восстановление. "
+                    "Каталог временно недоступен."
+                },
+                headers={"Retry-After": "5"},
+            )
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             with get_session_factory()() as session:
                 operation_active = has_active_operation(session)

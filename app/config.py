@@ -77,6 +77,7 @@ class BackupSettings(BaseSettings):
 
     storage_path: str = "/app/backups"
     pg_dump_timeout_seconds: int = Field(default=300, ge=1, le=3600)
+    pg_restore_timeout_seconds: int = Field(default=300, ge=1, le=3600)
 
 
 class ImportSettings(BaseSettings):
