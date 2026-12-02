@@ -17,6 +17,7 @@ COPY alembic ./alembic
 COPY app ./app
 COPY scripts ./scripts
 COPY tests ./tests
+COPY demo ./demo
 
 RUN useradd --create-home appuser \
     && mkdir -p /app/storage /app/backups \
