@@ -78,3 +78,25 @@ def test_load_and_smoke_limit_do_not_require_running_full_import() -> None:
     assert len(manifest_primary_ids(manifest, limit=3)) == 3
     with pytest.raises(DemoManifestError, match="Smoke-лимит"):
         manifest_primary_ids(manifest, limit=0)
+
+
+def test_ci_does_not_run_full_demo_or_external_import() -> None:
+    workflow = (
+        MANIFEST_PATH.parent.parent / ".github" / "workflows" / "tests.yml"
+    ).read_text(encoding="utf-8")
+
+    assert "scripts.import_demo" not in workflow
+    assert "import_sources" not in workflow
+    assert "pytest -q" in workflow
+
+
+def test_demo_artifacts_are_excluded_from_git() -> None:
+    ignore_patterns = set(
+        (MANIFEST_PATH.parent.parent / ".gitignore")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+
+    assert {".env", "storage/", "/backups/", "volumes/", "*.pdf", "*.tar.gz"} <= (
+        ignore_patterns
+    )

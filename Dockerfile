@@ -12,7 +12,8 @@ RUN apt-get update \
 COPY requirements.txt requirements-dev.txt ./
 RUN pip install --no-cache-dir -r requirements-dev.txt
 
-COPY alembic.ini pyproject.toml ./
+COPY alembic.ini pyproject.toml .gitignore ./
+COPY .github ./.github
 COPY alembic ./alembic
 COPY app ./app
 COPY scripts ./scripts
