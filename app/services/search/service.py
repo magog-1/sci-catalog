@@ -262,6 +262,34 @@ class SearchService:
             index_name=new_index,
         )
 
+    def verify_index_matches_database(self, session: Session) -> None:
+        expected_ids = {str(item.id) for item in load_search_objects(session)}
+        indexed_ids: set[str] = set()
+        search_after: list[object] | None = None
+        try:
+            while True:
+                body: dict[str, Any] = {
+                    "size": 1000,
+                    "_source": False,
+                    "sort": [{"id": "asc"}],
+                }
+                if search_after is not None:
+                    body["search_after"] = search_after
+                response = self.client.search(index=INDEX_ALIAS, body=body)
+                hits = response.body["hits"]["hits"]
+                indexed_ids.update(hit["_id"] for hit in hits)
+                if len(hits) < 1000:
+                    break
+                search_after = hits[-1]["sort"]
+        except TransportError as exc:
+            raise SearchServiceError(
+                "Не удалось проверить соответствие поискового индекса PostgreSQL."
+            ) from exc
+        if indexed_ids != expected_ids:
+            raise SearchServiceError(
+                "Поисковый индекс содержит лишние или отсутствующие документы."
+            )
+
     def _discard_failed_index(self, index_name: str, *, created: bool) -> None:
         if not created:
             return

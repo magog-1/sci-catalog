@@ -132,6 +132,9 @@ class FakeSearchService:
         ) or 0
         return ReindexResult(object_count, 0.0, "fake_data_objects_v1")
 
+    def verify_index_matches_database(self, session: Session) -> None:
+        return None
+
     def delete_by_id(self, object_id: uuid.UUID, **kwargs: object) -> None:
         self.deleted_ids.append(object_id)
 

@@ -22,7 +22,12 @@ os.environ.setdefault(
 from app.config import DatabaseSettings, get_settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.services.backups import BackupService, get_backup_service  # noqa: E402
+from app.services.backups import (  # noqa: E402
+    BackupService,
+    RestoreService,
+    get_backup_service,
+    get_restore_service,
+)
 from app.services.search import get_search_service  # noqa: E402
 from app.services.storage import FileStorage, get_file_storage  # noqa: E402
 from tests.helpers import FakeSearchService  # noqa: E402
@@ -136,7 +141,7 @@ def backup_service(
         destination.write_bytes(b"PGDMP\x00test-only-custom-dump")
 
     service = BackupService(
-        backup_root=tmp_path / "backup-archives",
+        backup_root=tmp_path.parent / f"{tmp_path.name}-backup-archives",
         storage_root=file_storage.root,
         database=DatabaseSettings(),
         pg_dump_timeout_seconds=5,
@@ -145,3 +150,27 @@ def backup_service(
     application.dependency_overrides[get_backup_service] = lambda: service
     yield service
     application.dependency_overrides.pop(get_backup_service, None)
+
+
+@pytest.fixture
+def restore_service(
+    application: FastAPI,
+    backup_service: BackupService,
+    file_storage: FileStorage,
+    search_service: FakeSearchService,
+    session_factory: sessionmaker[Session],
+) -> Iterator[RestoreService]:
+    from app.services.maintenance import maintenance_state
+
+    service = RestoreService(
+        backup_service=backup_service,
+        file_storage=file_storage,
+        search_service=search_service,
+        session_factory=session_factory,
+        pg_restore_timeout_seconds=5,
+        restore_runner=lambda dump_path: None,
+    )
+    application.dependency_overrides[get_restore_service] = lambda: service
+    yield service
+    maintenance_state.set_search_stale(False)
+    application.dependency_overrides.pop(get_restore_service, None)

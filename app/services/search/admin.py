@@ -1,7 +1,10 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.backup import Backup, BackupStatus
 from app.models.user import User
 from app.services.audit import record_audit
+from app.services.maintenance import REINDEX_REQUIRED_ERROR, maintenance_state
 from app.services.search.service import ReindexResult, SearchService, SearchServiceError
 
 
@@ -36,6 +39,14 @@ def reindex_with_audit(
         )
         session.commit()
         raise
+    restored_backups = session.scalars(
+        select(Backup).where(
+            Backup.status == BackupStatus.RESTORED,
+            Backup.error_message == REINDEX_REQUIRED_ERROR,
+        )
+    ).all()
+    for backup in restored_backups:
+        backup.error_message = None
     record_audit(
         session,
         user_id=actor_id,
@@ -50,4 +61,5 @@ def reindex_with_audit(
         ip_address=ip_address,
     )
     session.commit()
+    maintenance_state.set_search_stale(False)
     return result

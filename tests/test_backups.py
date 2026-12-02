@@ -213,18 +213,31 @@ def test_incremental_without_parent_is_rejected(
         assert session.scalar(select(func.count(Backup.id))) == 0
 
 
+@pytest.mark.parametrize(
+    "active_status", [BackupStatus.IN_PROGRESS, BackupStatus.RESTORING]
+)
 def test_single_active_operation_and_documented_stale_completion(
-    session_factory: sessionmaker[Session], backup_service: BackupService
+    session_factory: sessionmaker[Session],
+    backup_service: BackupService,
+    active_status: BackupStatus,
 ) -> None:
     admin = create_user(session_factory, username="admin", role=UserRole.ADMIN)
     with session_factory() as session:
         attached_admin = session.get(User, admin.id)
-        active = Backup(
-            backup_type=BackupType.FULL,
-            status=BackupStatus.IN_PROGRESS,
-            created_by=admin.id,
-        )
-        session.add(active)
+        if active_status == BackupStatus.RESTORING:
+            active = create_with_service(
+                session_factory, backup_service, admin, BackupType.FULL
+            )
+            attached_active = session.get(Backup, active.id)
+            attached_active.status = BackupStatus.RESTORING
+            active = attached_active
+        else:
+            active = Backup(
+                backup_type=BackupType.FULL,
+                status=active_status,
+                created_by=admin.id,
+            )
+            session.add(active)
         session.commit()
         with pytest.raises(BackupServiceError) as error:
             backup_service.create_backup(
@@ -235,7 +248,8 @@ def test_single_active_operation_and_documented_stale_completion(
             session, actor=attached_admin, backup_id=active.id
         )
         assert active.status == BackupStatus.FAILED
-        assert active.archive_path is None
+        if active_status == BackupStatus.IN_PROGRESS:
+            assert active.archive_path is None
         completed = backup_service.create_backup(
             session, actor=attached_admin, backup_type=BackupType.FULL
         )

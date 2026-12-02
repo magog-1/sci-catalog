@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Восстановление системы</h1>
+        <p class="breakable">Выбранная точка: {{ backup.id }}</p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel">
+    <h2>Точка восстановления</h2>
+    <dl class="details-list">
+        <div><dt>Тип</dt><dd>{{ backup_type_labels[backup.backup_type] }}</dd></div>
+        <div><dt>Создан</dt><dd>{{ backup.created_at|datetime }}</dd></div>
+        <div><dt>Завершён</dt><dd>{{ backup.completed_at|datetime }}</dd></div>
+    </dl>
+    <h3>Цепочка от full до выбранной точки</h3>
+    <ol>
+        {% for item in chain %}<li>{{ backup_type_labels[item.backup_type] }} — <span class="breakable">{{ item.id }}</span> — {{ item.created_at|datetime }}</li>{% endfor %}
+    </ol>
+</section>
+<section class="panel">
+    <h2>Необратимая замена текущего состояния</h2>
+    <p><strong>Текущие PostgreSQL и зашифрованные файлы будут заменены выбранной точкой. Все более поздние изменения исчезнут из текущей системы.</strong> Это восстановление всего экземпляра, а не одного объекта.</p>
+    <p>До замены будут проверены все архивы цепочки, подготовлено staging-состояние и создан защитный full текущего состояния. Во время деструктивной фазы чтение и изменение каталога блокируются.</p>
+    <p><strong>DATA_ENCRYPTION_KEY должен совпадать с ключом на момент создания backup и храниться отдельно.</strong> После восстановления Elasticsearch будет полностью перестроен, а текущая пользовательская сессия завершена.</p>
+    {% if not error %}
+    <form class="form-stack" method="post" action="/admin/backups/{{ backup.id }}/restore">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field confirmation-field">
+            <label for="confirmation">Введите UUID backup: <span class="breakable">{{ backup.id }}</span></label>
+            <input id="confirmation" name="confirmation" type="text" autocomplete="off" required>
+        </div>
+        <div class="form-actions">
+            <button class="button button-danger" type="submit">Восстановить всю систему</button>
+            <a class="button button-secondary" href="/admin/backups/{{ backup.id }}">Отмена</a>
+        </div>
+    </form>
+    {% else %}
+    <a class="button button-secondary" href="/admin/backups/{{ backup.id }}">Вернуться к backup</a>
+    {% endif %}
+</section>
+{% endblock %}

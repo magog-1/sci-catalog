@@ -1,6 +1,7 @@
 import os
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -469,3 +470,108 @@ def test_http_deletion_removes_document_and_reindex_excludes_tombstone(
         assert not find(
             search_backend, session, q="Удаляемый", object_status="all"
         )
+
+
+def test_real_incremental_restore_via_ui_rebuilds_search_and_files(
+    client: TestClient,
+    application: FastAPI,
+    search_backend: SearchService,
+    session_factory: sessionmaker[Session],
+    file_storage: FileStorage,
+    tmp_path: Path,
+) -> None:
+    from app.config import DatabaseSettings
+    from app.models.backup import BackupType
+    from app.services.backups import (
+        BackupService,
+        RestoreService,
+        get_restore_service,
+    )
+    from app.services.backups.archive import snapshot_files
+    from app.services.deletion import delete_object
+    from tests.helpers import create_catalog_object
+    from tests.test_restore import create_backup
+
+    database = DatabaseSettings()
+    backup_service = BackupService(
+        backup_root=tmp_path.parent / f"{tmp_path.name}-restore-backups",
+        storage_root=file_storage.root,
+        database=database,
+        pg_dump_timeout_seconds=30,
+    )
+    restore_service = RestoreService(
+        backup_service=backup_service,
+        file_storage=file_storage,
+        search_service=search_backend,
+        session_factory=session_factory,
+        pg_restore_timeout_seconds=30,
+    )
+    application.dependency_overrides[get_restore_service] = lambda: restore_service
+    admin = create_user(session_factory, username="admin", role=UserRole.ADMIN)
+    first = create_catalog_object(
+        session_factory, file_storage, admin, title="State A", content=b"plain A"
+    )
+    create_backup(session_factory, backup_service, admin)
+    with session_factory() as session:
+        attached_first = session.get(DataObject, first.id)
+        attached_first.title = "State B"
+        session.commit()
+    second = create_catalog_object(
+        session_factory, file_storage, admin, title="Second object", content=b"plain B"
+    )
+    incremental = create_backup(
+        session_factory, backup_service, admin, BackupType.INCREMENTAL
+    )
+    with session_factory() as session:
+        attached_second = session.get(DataObject, second.id)
+        attached_admin = session.get(User, admin.id)
+        delete_object(
+            session,
+            file_storage,
+            data_object=attached_second,
+            actor=attached_admin,
+            confirmation_title=attached_second.title,
+            ip_address=None,
+        )
+    create_backup(session_factory, backup_service, admin, BackupType.INCREMENTAL)
+    marker = create_catalog_object(
+        session_factory, file_storage, admin, title="Post-target marker"
+    )
+    with session_factory() as session:
+        search_backend.reindex_all(session)
+        assert find(search_backend, session, q="Post-target marker")
+
+    login(client, "admin")
+    response = client.post(
+        f"/admin/backups/{incremental.id}/restore",
+        data={
+            "confirmation": str(incremental.id),
+            "csrf_token": get_csrf_token(
+                client, f"/admin/backups/{incremental.id}/restore"
+            ),
+        },
+    )
+
+    assert response.status_code == 200
+    assert "PostgreSQL" in response.text
+    with session_factory() as session:
+        assert session.get(DataObject, marker.id) is None
+        assert session.get(DataObject, first.id).title == "State B"
+        assert session.get(DataObject, second.id).status == ObjectStatus.ACTIVE
+        assert not find(search_backend, session, q="Post-target marker")
+        assert [item.id for item in find(search_backend, session, q="State B")] == [
+            first.id
+        ]
+        second_results = find(search_backend, session, q="Second object")
+        assert [item.id for item in second_results] == [second.id]
+        search_backend.verify_index_matches_database(session)
+    assert len(snapshot_files(file_storage.root)) == 2
+    assert not (file_storage.root / marker.stored_path).exists()
+
+    login(client, "admin")
+    first_download = client.get(f"/objects/{first.id}/download")
+    second_download = client.get(f"/objects/{second.id}/download")
+    assert first_download.status_code == 200
+    assert first_download.content == b"plain A"
+    assert second_download.status_code == 200
+    assert second_download.content == b"plain B"

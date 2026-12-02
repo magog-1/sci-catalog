@@ -7,7 +7,7 @@
         <p class="breakable">{{ backup.id }}</p>
     </div>
     <div class="page-actions">
-        {% if backup.status.value in ["completed", "restored"] %}<a class="button button-secondary" href="/admin/backups/{{ backup.id }}/download">Скачать архив</a>{% endif %}
+        {% if backup.status.value in ["completed", "restored"] %}<a class="button button-secondary" href="/admin/backups/{{ backup.id }}/download">Скачать архив</a><a class="button button-danger" href="/admin/backups/{{ backup.id }}/restore">Восстановить</a>{% endif %}
         <a class="button button-secondary" href="/admin/backups">К списку</a>
     </div>
 </div>

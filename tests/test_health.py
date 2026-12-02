@@ -12,6 +12,9 @@ class AvailableSession:
     def execute(self, statement: object) -> None:
         return None
 
+    def scalar(self, statement: object) -> None:
+        return None
+
 
 class UnavailableSession:
     def execute(self, statement: object) -> None:

@@ -60,6 +60,9 @@ ACTION_LABELS = {
     "backup.verification_finished": "Проверка целостности backup",
     "backup.downloaded": "Скачивание backup",
     "backup.marked_failed": "Зависший backup отмечен сбойным",
+    "backup.restore_started": "Запуск восстановления backup",
+    "backup.restore_finalized": "Завершение восстановления PostgreSQL и файлов",
+    "backup.restore_finished": "Результат восстановления backup",
 }
 BACKUP_TYPE_LABELS = {
     BackupType.FULL: "Полный",

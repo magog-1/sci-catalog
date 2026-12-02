@@ -1,3 +1,4 @@
+import base64
 import logging
 import os
 import shutil
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.config import BackupSettings, DatabaseSettings, get_settings
 from app.models.backup import Backup, BackupStatus, BackupType
+from app.models.data_object import DataObject
 from app.models.user import User, UserRole
 from app.services.audit import record_audit
 from app.services.backups.archive import (
@@ -258,6 +260,7 @@ class BackupService:
                     files_state, previous_state
                 )
                 self._check_available_space(session, included_files)
+                nonces = self._file_nonces(session, files_state)
 
                 dump_path = temporary_path / DUMP_NAME
                 self.dump_runner(dump_path)
@@ -286,10 +289,13 @@ class BackupService:
                         "size_bytes": dump_path.stat().st_size,
                         "sha256": dump_sha256,
                     },
-                    "files_state": [entry.as_dict() for entry in files_state],
+                    "files_state": [
+                        self._manifest_file_entry(entry, nonces)
+                        for entry in files_state
+                    ],
                     "included_files": [
                         {
-                            **entry.as_dict(),
+                            **self._manifest_file_entry(entry, nonces),
                             "archive_path": f"files/{entry.path}",
                         }
                         for entry in included_files
@@ -379,6 +385,30 @@ class BackupService:
         ]
         deleted = sorted(set(previous_by_path) - set(current_by_path))
         return included, deleted
+
+    @staticmethod
+    def _file_nonces(
+        session: Session, entries: list[FileEntry]
+    ) -> dict[str, bytes]:
+        if not entries:
+            return {}
+        rows = session.execute(
+            select(DataObject.stored_path, DataObject.encryption_nonce).where(
+                DataObject.stored_path.in_([entry.path for entry in entries]),
+                DataObject.encryption_nonce.is_not(None),
+            )
+        ).all()
+        return {path: nonce for path, nonce in rows if path is not None}
+
+    @staticmethod
+    def _manifest_file_entry(
+        entry: FileEntry, nonces: dict[str, bytes]
+    ) -> dict[str, Any]:
+        value = entry.as_dict()
+        nonce = nonces.get(entry.path)
+        if nonce is not None:
+            value["encryption_nonce"] = base64.b64encode(nonce).decode("ascii")
+        return value
 
     def _check_available_space(
         self, session: Session, included_files: list[FileEntry]
@@ -498,11 +528,13 @@ class BackupService:
         backup = session.get(Backup, backup_id)
         if backup is None:
             raise BackupServiceError("Backup не найден.", status.HTTP_404_NOT_FOUND)
-        if backup.status != BackupStatus.IN_PROGRESS:
+        if backup.status not in {BackupStatus.IN_PROGRESS, BackupStatus.RESTORING}:
             raise BackupServiceError(
-                "Только зависшую операцию in_progress можно отметить сбойной.",
+                "Только зависшую операцию in_progress/restoring "
+                "можно отметить сбойной.",
                 status.HTTP_409_CONFLICT,
             )
+        previous_status = backup.status
         backup.status = BackupStatus.FAILED
         backup.error_message = (
             "Операция отмечена сбойной администратором "
@@ -514,7 +546,10 @@ class BackupService:
             action="backup.marked_failed",
             entity_type="backup",
             entity_id=str(backup.id),
-            details={"reason": "stale_in_progress", "archives_deleted": False},
+            details={
+                "reason": f"stale_{previous_status.value}",
+                "archives_deleted": False,
+            },
         )
         session.commit()
 
