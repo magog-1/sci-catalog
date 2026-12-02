@@ -33,17 +33,16 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt
+      - name: Prepare CI environment
+        run: cp .env.example .env
+      - name: Start application dependencies
+        run: docker compose up --build -d
+      - name: Apply database migrations
+        run: docker compose exec -T app alembic upgrade head
       - name: Run Ruff
-        run: ruff check app tests scripts
-      - name: Run unit and PostgreSQL integration tests
-        run: pytest -m "not integration"
+        run: docker compose exec -T app ruff check app tests scripts
+      - name: Run full test suite
+        run: docker compose exec -T app pytest -q
+      - name: Stop application dependencies
+        if: always()
+        run: docker compose down -v
