@@ -19,8 +19,9 @@
     <form class="form-stack" method="post" action="/admin/backups/create">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="backup_type" value="{{ backup_type }}">
-        <div class="field confirmation-field">
-            <label><input type="checkbox" name="confirm" value="true" required> Подтверждаю создание backup и временную блокировку записи</label>
+        <div class="checkbox-field confirmation-field">
+            <input id="backup-confirm" type="checkbox" name="confirm" value="true" required>
+            <label for="backup-confirm">Подтверждаю создание backup и временную блокировку записи</label>
         </div>
         <div class="form-actions">
             <button class="button" type="submit">Создать backup</button>

@@ -131,7 +131,7 @@
     <section class="panel" aria-labelledby="aggregation-heading">
         <h2 id="aggregation-heading">Распределение результатов</h2>
         <div class="aggregation-grid">
-            {% for key, title in aggregation_titles.items() %}
+            {% for key, title in aggregation_titles.items() if key != "publication_years" %}
             <div>
                 <h3>{{ title }}</h3>
                 {% if aggregations[key] %}
@@ -141,6 +141,14 @@
                 {% else %}<p class="muted">Нет данных</p>{% endif %}
             </div>
             {% endfor %}
+            <details class="aggregation-years">
+                <summary>Годы публикации{% if aggregations.publication_years %} ({{ aggregations.publication_years | length }}){% endif %}</summary>
+                {% if aggregations.publication_years %}
+                <ul class="aggregation-list">
+                    {% for bucket in aggregations.publication_years if bucket.count %}<li><span>{{ bucket.key }}</span><strong>{{ bucket.count }}</strong></li>{% endfor %}
+                </ul>
+                {% else %}<p class="muted">Нет данных</p>{% endif %}
+            </details>
         </div>
     </section>
     {% endif %}

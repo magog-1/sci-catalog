@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -106,25 +107,42 @@ IMPORT_STATUS_LABELS = {
 }
 
 
+def format_number(value: float | int | Decimal, digits: int) -> str:
+    numeric = Decimal(str(value))
+    formatted = f"{numeric:,.{digits}f}"
+    if numeric and Decimal(formatted.replace(",", "")) == 0:
+        threshold = f"{Decimal(1).scaleb(-digits):,.{digits}f}"
+        sign = "−" if numeric < 0 else ""
+        relation = ">" if numeric < 0 else "<"
+        return f"{relation} {sign}{threshold.replace(',', ' ').replace('.', ',')}"
+    return formatted.replace(",", " ").replace(".", ",")
+
+
 def format_file_size(size_bytes: int | None) -> str:
     if size_bytes is None:
         return "—"
-    size = float(size_bytes)
+    size = Decimal(size_bytes)
     for unit in ("Б", "КБ", "МБ", "ГБ"):
-        if size < 1024 or unit == "ГБ":
-            return f"{size:.0f} {unit}" if unit == "Б" else f"{size:.1f} {unit}"
-        size /= 1024
-    return f"{size:.1f} ГБ"
+        if abs(size) < 1000 or unit == "ГБ":
+            digits = 0 if unit == "Б" else 1
+            return f"{format_number(size, digits)} {unit}"
+        size /= 1000
+    return f"{format_number(size, 1)} ГБ"
 
 
-def normalized_value(value: float | int | None, digits: int = 4) -> str:
+def normalized_value(value: float | int | Decimal | None, digits: int = 4) -> str:
     if value is None:
         return "—"
-    return f"{value:.{digits}f}"
+    return format_number(value, digits)
+
+
+def integer_value(value: int | None) -> str:
+    return "—" if value is None else format_number(value, 0)
 
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent / "templates")
 templates.env.globals["normalized_value"] = normalized_value
+templates.env.globals["integer_value"] = integer_value
 templates.env.globals["role_labels"] = ROLE_LABELS
 templates.env.globals["action_labels"] = ACTION_LABELS
 templates.env.globals["backup_type_labels"] = BACKUP_TYPE_LABELS

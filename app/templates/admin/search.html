@@ -13,7 +13,7 @@
     <h2 id="reindex-result">Переиндексация завершена</h2>
     <dl class="details-list">
         <div><dt>Проиндексировано объектов</dt><dd>{{ result.object_count }}</dd></div>
-        <div><dt>Длительность</dt><dd>{{ "%.3f"|format(result.duration_seconds) }} с</dd></div>
+        <div><dt>Длительность</dt><dd>{{ normalized_value(result.duration_seconds, 3) }} с</dd></div>
         <div><dt>Новый индекс</dt><dd class="breakable">{{ result.index_name }}</dd></div>
     </dl>
 </section>
@@ -23,8 +23,9 @@
     <p>Сервис создаст новый индекс, проверит количество документов и только затем атомарно переключит стабильный alias <code>data_objects</code>. При ошибке прежний alias останется рабочим.</p>
     <form method="post" action="/admin/search/reindex" data-confirm="Запустить полную переиндексацию из PostgreSQL?">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="field confirmation-field">
-            <label><input type="checkbox" name="confirm" value="true" required> Подтверждаю полную переиндексацию</label>
+        <div class="checkbox-field confirmation-field">
+            <input id="reindex-confirm" type="checkbox" name="confirm" value="true" required>
+            <label for="reindex-confirm">Подтверждаю полную переиндексацию</label>
         </div>
         <div class="form-actions"><button class="button" type="submit">Переиндексировать каталог</button></div>
     </form>

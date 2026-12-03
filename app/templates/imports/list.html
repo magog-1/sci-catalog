@@ -20,9 +20,9 @@
             <div class="field"><label for="arxiv-limit">Максимум работ</label><input id="arxiv-limit" name="limit" type="number" min="1" max="{{ import_limits.ui_max_records }}" value="5" required></div>
             <div class="field"><label for="arxiv-files">Максимум PDF</label><input id="arxiv-files" name="max_files" type="number" min="1" max="{{ import_limits.max_files }}" value="5" required></div>
         </div>
-        <label><input type="checkbox" name="download_pdf" value="true"> Загружать PDF</label>
-        <label><input type="checkbox" name="include_previous_versions" value="true"> Загружать доступные предыдущие версии выбранных работ</label>
-        <label><input type="checkbox" name="confirm_download" value="true"> Подтверждаю загрузку выбранных файлов из внешнего источника</label>
+        <div class="checkbox-field"><input id="arxiv-download-pdf" type="checkbox" name="download_pdf" value="true"><label for="arxiv-download-pdf">Загружать PDF</label></div>
+        <div class="checkbox-field"><input id="arxiv-previous-versions" type="checkbox" name="include_previous_versions" value="true"><label for="arxiv-previous-versions">Загружать доступные предыдущие версии выбранных работ</label></div>
+        <div class="checkbox-field"><input id="arxiv-confirm-download" type="checkbox" name="confirm_download" value="true"><label for="arxiv-confirm-download">Подтверждаю загрузку выбранных файлов из внешнего источника</label></div>
         <div class="form-actions"><button class="button" type="submit">Запустить импорт arXiv</button></div>
     </form>
 </section>
@@ -36,8 +36,8 @@
             <div class="field"><label for="openalex-limit">Максимум работ</label><input id="openalex-limit" name="limit" type="number" min="1" max="{{ import_limits.ui_max_records }}" value="5" required></div>
             <div class="field"><label for="openalex-files">Максимум альтернативных PDF</label><input id="openalex-files" name="max_files" type="number" min="1" max="{{ import_limits.max_files }}" value="5" required></div>
         </div>
-        <label><input type="checkbox" name="download_alternatives" value="true"> Загружать доступные альтернативные открытые версии</label>
-        <label><input type="checkbox" name="confirm_download" value="true"> Подтверждаю загрузку выбранных файлов из внешнего источника</label>
+        <div class="checkbox-field"><input id="openalex-download-alternatives" type="checkbox" name="download_alternatives" value="true"><label for="openalex-download-alternatives">Загружать доступные альтернативные открытые версии</label></div>
+        <div class="checkbox-field"><input id="openalex-confirm-download" type="checkbox" name="confirm_download" value="true"><label for="openalex-confirm-download">Подтверждаю загрузку выбранных файлов из внешнего источника</label></div>
         <div class="form-actions"><button class="button" type="submit">Запустить обогащение OpenAlex</button></div>
     </form>
 </section>

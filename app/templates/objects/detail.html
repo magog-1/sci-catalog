@@ -44,7 +44,7 @@
     <dl class="details-list">
         <div><dt>Исходное имя</dt><dd>{{ data_object.original_filename }}</dd></div>
         <div><dt>MIME-тип</dt><dd>{{ data_object.mime_type }}</dd></div>
-        <div><dt>Размер</dt><dd>{{ data_object.size_bytes | filesize }} ({{ data_object.size_bytes }} байт)</dd></div>
+        <div><dt>Размер</dt><dd>{{ data_object.size_bytes | filesize }} ({{ integer_value(data_object.size_bytes) }} байт)</dd></div>
         <div><dt>SHA-256 исходного файла</dt><dd><code class="breakable">{{ data_object.sha256 }}</code></dd></div>
     </dl>
     {% if is_deleted %}<p class="empty-state">Файл удалён из управляемого хранилища приложения. Скачивание недоступно.</p>{% endif %}
@@ -99,7 +99,7 @@
         <tr>
             <td class="object-title"><a href="/objects/{{ other.id }}">{{ other.title }}</a></td>
             <td>{{ {"sha256": "SHA-256", "doi": "DOI", "fuzzy_title": "Похожее название"}[link.match_type.value] }}</td>
-            <td>{{ "%.2f" | format(link.score * 100) }}%</td>
+            <td>{{ normalized_value(link.score * 100, 2) }}%</td>
             <td>{{ {"detected": "Ожидает решения", "confirmed": "Подтверждён", "rejected": "Отклонён"}[link.status.value] }}</td>
             <td>{% if link.golden_record_id %}<a href="/objects/{{ link.golden_record_id }}">Выбран</a>{% else %}—{% endif %}</td>
         </tr>{% endfor %}</tbody>

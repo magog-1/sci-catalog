@@ -244,7 +244,7 @@ def test_negative_delta_is_preserved_and_displayed_honestly(
     login(client, "owner")
     response = client.get("/recommendations")
     assert response.status_code == 200
-    assert f"{item.delta_toxicity:.6f}" in response.text
+    assert f"{item.delta_toxicity:.6f}".replace(".", ",") in response.text
 
 
 def test_missing_quality_and_detected_duplicate_have_null_forecast(
@@ -633,4 +633,4 @@ def test_zero_delta_remains_numeric_and_is_not_moved_to_null_group(
     assert item.forecast.bytes_reduction == 0
     login(client, "owner")
     response = client.get("/recommendations")
-    assert "0.000000" in response.text
+    assert "0,000000" in response.text
