@@ -107,7 +107,7 @@
             <tr><th>Стоимость активных данных</th><td>{{ normalized_value(snapshot.metrics.economics.annual_cost_rub, 2) }} руб./год; {{ normalized_value(snapshot.metrics.economics.monthly_cost_rub, 2) }} руб./месяц</td></tr>
             <tr><th>Избыточная / тёмная часть</th><td>{{ normalized_value(snapshot.metrics.economics.redundant_annual_cost_rub, 2) }} / {{ normalized_value(snapshot.metrics.economics.dark_annual_cost_rub, 2) }} руб./год</td></tr>
             <tr><th>Энергия без PUE</th><td>{{ normalized_value(snapshot.metrics.energy.without_pue_kwh_month, 4) }} кВт·ч/месяц</td></tr>
-            <tr><th>Инфраструктурная добавка / итог</th><td>{{ normalized_value(snapshot.metrics.energy.pue_addition_kwh_month, 4) }} / {{ normalized_value(snapshot.metrics.energy.total_kwh_month, 4) }} кВт·ч/месяц; PUE {{ snapshot.metrics.energy.pue }}</td></tr>
+            <tr><th>Инфраструктурная добавка / итог</th><td>{{ normalized_value(snapshot.metrics.energy.pue_addition_kwh_month, 4) }} / {{ normalized_value(snapshot.metrics.energy.total_kwh_month, 4) }} кВт·ч/месяц; PUE {{ normalized_value(snapshot.metrics.energy.pue, 2) }}</td></tr>
         </tbody>
     </table></div>
 </section>
@@ -115,7 +115,7 @@
     <h2>Параметры снимка</h2>
     <div class="table-wrapper"><table>
         <thead><tr><th>Параметр</th><th>Значение</th><th>Единица</th></tr></thead>
-        <tbody>{% for definition in definitions %}<tr><td>{{ definition.label }}<br><code>{{ definition.key }}</code></td><td>{{ snapshot.parameters[definition.key] }}</td><td>{{ definition.unit }}</td></tr>{% endfor %}
+        <tbody>{% for definition in definitions %}<tr><td>{{ definition.label }}<br><code>{{ definition.key }}</code></td><td>{{ parameter_value(snapshot.parameters[definition.key]) }}</td><td>{{ definition.unit }}</td></tr>{% endfor %}
         <tr><td>Веса групп</td><td>объём 0,25; избыточность 0,25; актуальность 0,25; качество 0,25</td><td>фиксированные</td></tr></tbody>
     </table></div>
 </section>
@@ -126,7 +126,7 @@
     <h2>История снимков</h2>
     {% if history %}<div class="table-wrapper"><table>
         <thead><tr><th>Рассчитан</th><th>Начало периода</th><th>Объекты</th><th>Байты</th><th>T</th><th>E</th><th>Уровень</th></tr></thead>
-        <tbody>{% for item in history %}<tr><td>{{ item.calculated_at | datetime }}</td><td>{{ item.period_start | datetime }}</td><td>{{ item.metrics.raw.object_count }}</td><td>{{ item.metrics.raw.total_bytes }}</td><td>{{ normalized_value(item.metrics.integral.toxicity, 4) }}</td><td>{{ normalized_value(item.metrics.integral.eco_score, 4) }}</td><td>{{ item.metrics.integral.harrington_level or "Нет данных" }}</td></tr>{% endfor %}</tbody>
+        <tbody>{% for item in history %}<tr><td>{{ item.calculated_at | datetime }}</td><td>{{ item.period_start | datetime }}</td><td>{{ item.metrics.raw.object_count }}</td><td>{{ item.metrics.raw.total_bytes | filesize }}</td><td>{{ normalized_value(item.metrics.integral.toxicity, 4) }}</td><td>{{ normalized_value(item.metrics.integral.eco_score, 4) }}</td><td>{{ item.metrics.integral.harrington_level or "Нет данных" }}</td></tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty-state">История пуста.</p>{% endif %}
 </section>
 {% endblock %}

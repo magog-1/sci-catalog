@@ -15,9 +15,9 @@
 </div>
 <div class="stats-grid quality-stats">
     <div class="stat-card"><span>Активные правила</span><strong>{{ summary.rules | length }}</strong></div>
-    <div class="stat-card"><span>Проверенные объекты</span><strong>{{ summary.checked_objects }} / {{ summary.active_objects }}</strong></div>
-    <div class="stat-card"><span>Ошибки последних проверок</span><strong>{{ summary.failed_results }}</strong></div>
-    <div class="stat-card"><span>Покрытие</span><strong>{{ "%.1f" | format(summary.coverage * 100) }}%</strong></div>
+    <div class="stat-card"><span>Проверенные объекты</span><strong>{{ integer_value(summary.checked_objects) }} / {{ integer_value(summary.active_objects) }}</strong></div>
+    <div class="stat-card"><span>Ошибки последних проверок</span><strong>{{ integer_value(summary.failed_results) }}</strong></div>
+    <div class="stat-card"><span>Покрытие</span><strong>{{ normalized_value(summary.coverage * 100, 1) }}%</strong></div>
 </div>
 <section class="panel">
     <div class="panel-heading">
@@ -29,8 +29,8 @@
         <tbody>{% for rule in summary.rules %}<tr>
             <td><strong>{{ rule.name }}</strong><br><code>{{ rule.code }}</code></td>
             <td>{{ rule.description }}</td>
-            <td>{{ summary.rule_stats[rule.id].checked }}</td>
-            <td>{{ summary.rule_stats[rule.id].failed }}</td>
+            <td>{{ integer_value(summary.rule_stats[rule.id].checked) }}</td>
+            <td>{{ integer_value(summary.rule_stats[rule.id].failed) }}</td>
         </tr>{% endfor %}</tbody>
     </table></div>
 </section>

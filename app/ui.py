@@ -140,9 +140,19 @@ def integer_value(value: int | None) -> str:
     return "—" if value is None else format_number(value, 0)
 
 
+def parameter_value(value: float | int | Decimal | None) -> str:
+    if value is None:
+        return "—"
+    formatted = format_number(value, 6)
+    if formatted.startswith(("< ", "> ")) or "," not in formatted:
+        return formatted
+    return formatted.rstrip("0").rstrip(",")
+
+
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent / "templates")
 templates.env.globals["normalized_value"] = normalized_value
 templates.env.globals["integer_value"] = integer_value
+templates.env.globals["parameter_value"] = parameter_value
 templates.env.globals["role_labels"] = ROLE_LABELS
 templates.env.globals["action_labels"] = ACTION_LABELS
 templates.env.globals["backup_type_labels"] = BACKUP_TYPE_LABELS

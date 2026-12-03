@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.models.user import UserRole
 from app.services.search import SearchResult
-from app.ui import format_file_size, format_number, normalized_value
+from app.ui import format_file_size, format_number, normalized_value, parameter_value
 from tests.helpers import FakeSearchService, catalog_references, create_user, login
 
 
@@ -143,6 +143,12 @@ def test_russian_number_and_decimal_file_size_formatting() -> None:
     assert format_number(1_234_567, 0) == "1 234 567"
     assert normalized_value(Decimal("0.001"), 2) == "< 0,01"
     assert normalized_value(Decimal("-0.001"), 2) == "> −0,01"
+    assert parameter_value(Decimal("5")) == "5"
+    assert parameter_value(Decimal("180")) == "180"
+    assert parameter_value(Decimal("1.54")) == "1,54"
+    assert parameter_value(Decimal("0.000001")) == "0,000001"
+    assert parameter_value(Decimal("0.0000001")) == "< 0,000001"
+    assert parameter_value(None) == "—"
 
 
 def test_user_dictionary_has_work_links_without_storage_internals(
