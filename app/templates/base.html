@@ -11,35 +11,60 @@
 <body class="{% if not current_user %}public-page{% endif %}">
 <a class="skip-link" href="#content">Перейти к содержимому</a>
 {% if current_user %}
+{% set path = request.url.path %}
 <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Боковая навигация">
+        <button class="sidebar-close" type="button" aria-controls="sidebar">Закрыть меню</button>
         <a class="brand" href="/">
             <span class="brand-mark" aria-hidden="true">SC</span>
             <span><strong>SciCatalog</strong><small>Каталог данных</small></span>
         </a>
-        <nav aria-label="Основная навигация">
-            <a href="/" {% if page_title == "Обзор" %}aria-current="page"{% endif %}>Обзор</a>
-            <a href="/objects" {% if page_title == "Каталог" %}aria-current="page"{% endif %}>Каталог</a>
-            <a href="/imports" {% if page_title in ["Импорт", "Задание импорта"] %}aria-current="page"{% endif %}>Импорт</a>
-            <a href="/quality" {% if page_title == "Качество данных" %}aria-current="page"{% endif %}>Качество</a>
-            <a href="/duplicates" {% if page_title == "Дубликаты" %}aria-current="page"{% endif %}>Дубликаты</a>
-            <a href="/lifecycle" {% if page_title == "Жизненный цикл" %}aria-current="page"{% endif %}>Жизненный цикл</a>
-            <a href="/metrics" {% if page_title == "Метрики" %}aria-current="page"{% endif %}>Метрики</a>
-            <a href="/recommendations" {% if page_title in ["Рекомендации", "Подтверждение рекомендации"] %}aria-current="page"{% endif %}>Рекомендации</a>
-            <a href="/data-dictionary" {% if page_title == "Словарь данных" %}aria-current="page"{% endif %}>Словарь данных</a>
-            <a href="/account" {% if page_title == "Учётная запись" %}aria-current="page"{% endif %}>Учётная запись</a>
-            {% if current_user.role.value == "admin" %}
-            <a href="/admin/users" {% if page_title in ["Пользователи", "Создание пользователя", "Редактирование пользователя"] %}aria-current="page"{% endif %}>Пользователи</a>
-            <a href="/admin/settings" {% if page_title == "Настройки расчётов" %}aria-current="page"{% endif %}>Настройки расчётов</a>
-            <a href="/admin/search" {% if page_title == "Поисковый индекс" %}aria-current="page"{% endif %}>Поисковый индекс</a>
-            <a href="/admin/backups" {% if page_title in ["Резервные копии", "Создание backup", "Сведения о backup"] %}aria-current="page"{% endif %}>Резервные копии</a>
-            {% endif %}
+        <nav class="primary-nav" aria-label="Основная навигация">
+            <a class="nav-overview" href="/" {% if path == "/" %}aria-current="page"{% endif %}>Обзор</a>
+            <details class="nav-group" {% if path.startswith("/objects") or path.startswith("/imports") or path == "/data-dictionary" %}open{% endif %}>
+                <summary>Каталог данных</summary>
+                <div class="nav-links">
+                    <a href="/objects" {% if path.startswith("/objects") %}aria-current="page"{% endif %}>Каталог</a>
+                    <a href="/imports" {% if path.startswith("/imports") %}aria-current="page"{% endif %}>Импорт</a>
+                    <a href="/data-dictionary" {% if path == "/data-dictionary" %}aria-current="page"{% endif %}>Словарь данных</a>
+                </div>
+            </details>
+            <details class="nav-group" {% if path.startswith("/quality") or path.startswith("/duplicates") or path.startswith("/lifecycle") %}open{% endif %}>
+                <summary>Управление качеством</summary>
+                <div class="nav-links">
+                    <a href="/quality" {% if path.startswith("/quality") %}aria-current="page"{% endif %}>Качество</a>
+                    <a href="/duplicates" {% if path.startswith("/duplicates") %}aria-current="page"{% endif %}>Дубликаты</a>
+                    <a href="/lifecycle" {% if path.startswith("/lifecycle") %}aria-current="page"{% endif %}>Жизненный цикл</a>
+                </div>
+            </details>
+            <details class="nav-group" {% if path.startswith("/metrics") or path.startswith("/recommendations") %}open{% endif %}>
+                <summary>Аналитика</summary>
+                <div class="nav-links">
+                    <a href="/metrics" {% if path.startswith("/metrics") %}aria-current="page"{% endif %}>Метрики</a>
+                    <a href="/recommendations" {% if path.startswith("/recommendations") %}aria-current="page"{% endif %}>Рекомендации</a>
+                </div>
+            </details>
             {% if current_user.role.value in ["admin", "auditor"] %}
-            <a href="/admin/audit" {% if page_title == "Аудит" %}aria-current="page"{% endif %}>Аудит</a>
+            <details class="nav-group" {% if path.startswith("/admin/") %}open{% endif %}>
+                <summary>Администрирование</summary>
+                <div class="nav-links">
+                    {% if current_user.role.value == "admin" %}
+                    <a href="/admin/users" {% if path.startswith("/admin/users") %}aria-current="page"{% endif %}>Пользователи</a>
+                    <a href="/admin/settings" {% if path.startswith("/admin/settings") %}aria-current="page"{% endif %}>Настройки расчётов</a>
+                    <a href="/admin/search" {% if path.startswith("/admin/search") %}aria-current="page"{% endif %}>Поисковый индекс</a>
+                    <a href="/admin/backups" {% if path.startswith("/admin/backups") %}aria-current="page"{% endif %}>Резервные копии</a>
+                    {% endif %}
+                    <a href="/admin/audit" {% if path.startswith("/admin/audit") %}aria-current="page"{% endif %}>Аудит</a>
+                </div>
+            </details>
             {% endif %}
-            <a href="/about" {% if page_title == "Об авторе" %}aria-current="page"{% endif %}>Об авторе</a>
+            <div class="nav-secondary">
+                <a href="/account" {% if path == "/account" %}aria-current="page"{% endif %}>Учётная запись</a>
+                <a href="/about" {% if path == "/about" %}aria-current="page"{% endif %}>Об авторе</a>
+            </div>
         </nav>
     </aside>
+    <button class="drawer-backdrop" type="button" aria-label="Закрыть меню" tabindex="-1"></button>
     <div class="workspace">
         <header class="topbar">
             <button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false">Меню</button>
