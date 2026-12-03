@@ -150,7 +150,71 @@ docker compose exec app python -m scripts.import_sources \
   --download-pdf --max-files 3 --openalex
 ```
 
-Для явной работы с версиями замените `--category cs.CL` на `--query 2401.01234v2` и при необходимости добавьте `--include-previous-versions`. Опция `--openalex-alternatives` включает загрузку альтернативных PDF. Полный демонстрационный набор 200–300 работ этой командой в рамках этапа 03А не формируется.
+Для явной работы с версиями замените `--category cs.CL` на `--query 2401.01234v2` и при необходимости добавьте `--include-previous-versions`. Опция `--openalex-alternatives` включает загрузку альтернативных PDF. Небольшой `import_sources` предназначен для отдельных запросов; полный набор формируется описанной ниже командой `import_demo`.
+
+### Полный демонстрационный набор
+
+Версионируемый `demo/catalog_manifest.json` фиксирует 220 реальных основных arXiv ID, четыре тематических отображения, 12 семейств с явно выбранными версиями, 30 записей OpenAlex enrichment и 25 выбранных OpenAlex PDF locations. Принадлежность к отделам условна и не утверждает реальную аффилиацию авторов. Manifest содержит только идентификаторы, URL и проверенные решения по дубликатам — без паролей, ключей, полных ответов API и абсолютных путей.
+
+После миграций выполните справочники и безопасное интерактивное создание всех ролей:
+
+```bash
+docker compose exec app python -m scripts.seed_catalog
+docker compose exec app python -m scripts.create_admin
+docker compose exec app python -m scripts.create_demo_users
+```
+
+`create_admin` и `create_demo_users` скрыто запрашивают отдельные пароли; существующие учётные записи пропускаются. Не передавайте пароли аргументами и не сохраняйте их в документацию. UUID созданного admin можно посмотреть в `/admin/users` и подставить вместо `UUID_АДМИНИСТРАТОРА` ниже.
+
+Сначала выполните smoke-импорт трёх основных PDF без OpenAlex и DG-подготовки:
+
+```bash
+docker compose exec app python -m scripts.import_demo \
+  --actor-id UUID_АДМИНИСТРАТОРА --limit 3
+```
+
+Полный набор можно сформировать одной командой:
+
+```bash
+docker compose exec app python -m scripts.import_demo \
+  --actor-id UUID_АДМИНИСТРАТОРА --stage all
+```
+
+Либо последовательно выполните этапы:
+
+```bash
+docker compose exec app python -m scripts.import_demo \
+  --actor-id UUID_АДМИНИСТРАТОРА --stage arxiv
+docker compose exec app python -m scripts.import_demo \
+  --actor-id UUID_АДМИНИСТРАТОРА --stage openalex
+docker compose exec app python -m scripts.import_demo \
+  --actor-id UUID_АДМИНИСТРАТОРА --stage governance
+docker compose exec app python -m scripts.import_demo \
+  --actor-id UUID_АДМИНИСТРАТОРА --stage finalize
+docker compose exec app python -m scripts.import_demo \
+  --actor-id UUID_АДМИНИСТРАТОРА --stage report
+```
+
+Каждая запись сохраняется отдельно и получает фактический `import_job`. После сетевой ошибки повторите ту же команду: существующие версии и альтернативы пропускаются, ручные правки и файлы не перезаписываются. Ошибки отдельных записей не откатывают предыдущие. Если OpenAlex изменил выбранную location, запуск останавливается для пересмотра manifest, а не подменяет её неизвестным файлом. Полный импорт не запускается в CI; автоматические тесты используют изолированные ответы и не обращаются к внешним API.
+
+`governance` создаёт явно помеченные производные текстовые отчёты для fuzzy/rejected, dark/retention, lineage и архива, применяет только зафиксированные в manifest решения по дубликатам и запускает настоящие обработчики качества. Возраст единственного dark-отчёта моделируется через `created_at` с отдельной аудит-записью; это не свойство исходной публикации. `finalize` выполняет полный reindex, сверяет ID PostgreSQL/Elasticsearch и сохраняет системный и четыре отделских снимка. `report` выводит компактный состав, покрытие качества, метрики и числовой ΔT без применения рекомендации.
+
+Для пары backup полного набора используйте существующий сервис:
+
+```bash
+docker compose exec app python -m scripts.backup create \
+  --actor-id UUID_АДМИНИСТРАТОРА --type full
+docker compose exec app python -m scripts.backup verify \
+  --actor-id UUID_АДМИНИСТРАТОРА --backup-id UUID_FULL_BACKUP
+docker compose exec app python -m scripts.import_demo \
+  --actor-id UUID_АДМИНИСТРАТОРА --stage incremental-change
+docker compose exec app python -m scripts.backup create \
+  --actor-id UUID_АДМИНИСТРАТОРА --type incremental
+docker compose exec app python -m scripts.backup verify \
+  --actor-id UUID_АДМИНИСТРАТОРА --backup-id UUID_INCREMENTAL_BACKUP
+```
+
+Штатное добавление incremental-отчёта идемпотентно и создаёт один новый зашифрованный файл. Parent, included/deleted files и SHA-256 видны в `/admin/backups`. Restore полного набора в 07А не выполняется. Фактические результаты и ограничения внешних API собраны в `docs/demo.md`; PDF, storage, backup-архивы, `.env` и volumes остаются вне Git.
 
 ## Качество данных и дубликаты
 
