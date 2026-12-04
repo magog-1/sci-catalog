@@ -28,7 +28,7 @@ def account(request: Request, user: CurrentUserDep) -> HTMLResponse:
 @router.get("/data-dictionary", response_class=HTMLResponse)
 def data_dictionary(request: Request, user: CurrentUserDep) -> HTMLResponse:
     return render_template(
-        request, "data_dictionary.html", {"page_title": "Словарь данных"}
+        request, "data_dictionary.html", {"page_title": "Справочник"}
     )
 
 

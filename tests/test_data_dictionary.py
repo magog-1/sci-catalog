@@ -21,7 +21,7 @@ def test_data_dictionary_is_read_only_for_authenticated_roles(
     response = client.get("/data-dictionary")
 
     assert response.status_code == 200
-    assert "Словарь данных" in response.text
+    assert "Справочник пользователя" in response.text
     assert "Тёмный объект" in response.text
     assert "Golden record" in response.text
     assert "физическое уничтожение" in response.text

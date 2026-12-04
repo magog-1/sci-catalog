@@ -54,11 +54,16 @@
 </section>
 <section class="panel">
     <h2>Качество, стоимость и энергия</h2>
+    <dl class="component-grid" aria-label="Компоненты токсичности">
+        <div class="component-item"><dt>Объём</dt><dd><strong>{{ normalized_value(normalized.volume, 4) }}</strong><small>Tvol</small></dd></div>
+        <div class="component-item"><dt>Избыточность</dt><dd><strong>{{ normalized_value(normalized.redundancy, 4) }}</strong><small>Tred</small></dd></div>
+        <div class="component-item"><dt>Актуальность</dt><dd><strong>{{ normalized_value(normalized.relevance, 4) }}</strong><small>Tact</small></dd></div>
+        <div class="component-item"><dt>Качество</dt><dd><strong>{{ normalized_value(normalized.quality, 4) }}</strong><small>Tq</small></dd></div>
+    </dl>
     <div class="details-list dashboard-details">
-        <div><dt>Компоненты</dt><dd>Tvol {{ normalized_value(normalized.volume, 4) }}; Tred {{ normalized_value(normalized.redundancy, 4) }}; Tact {{ normalized_value(normalized.relevance, 4) }}; Tq {{ normalized_value(normalized.quality, 4) }}</dd></div>
         <div><dt>Качество и покрытие</dt><dd>{{ raw.failed_quality_results }} ошибок из {{ raw.checked_quality_results }} последних проверок; покрытие {{ normalized_value(snapshot.metrics.coverage.quality * 100, 1) }}%</dd></div>
         <div><dt>Оценочная стоимость</dt><dd>{{ normalized_value(snapshot.metrics.economics.annual_cost_rub, 2) }} руб./год; {{ normalized_value(snapshot.metrics.economics.monthly_cost_rub, 2) }} руб./месяц</dd></div>
-        <div><dt>Оценочная энергия</dt><dd>{{ normalized_value(snapshot.metrics.energy.total_kwh_month, 4) }} кВт·ч/месяц при PUE {{ snapshot.metrics.energy.pue }}</dd></div>
+        <div><dt>Оценочная энергия</dt><dd>{{ normalized_value(snapshot.metrics.energy.total_kwh_month, 4) }} кВт·ч/месяц при PUE {{ normalized_value(snapshot.metrics.energy.pue, 2) }}</dd></div>
     </div>
     <p class="muted">Стоимость и энергия — условный сценарий, а не измерение.</p>
 </section>

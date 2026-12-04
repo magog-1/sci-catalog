@@ -15,8 +15,8 @@
     </form>
     {% endif %}
 </div>
-<section class="panel">
-    <form method="get" action="/metrics" class="filters">
+<section class="panel metrics-scope-panel">
+    <form method="get" action="/metrics" class="metrics-scope-form">
         <div class="field">
             <label for="metrics-scope">Область</label>
             <select id="metrics-scope" name="scope_selector" onchange="this.form.scope_type.value = this.value === 'system' ? 'system' : 'department'; this.form.scope_id.value = this.value === 'system' ? '' : this.value;">
@@ -29,9 +29,9 @@
         <div class="form-actions"><button class="button button-secondary" type="submit">Показать</button></div>
     </form>
     <noscript><p class="muted">Для выбора отдела без JavaScript используйте ссылки ниже.</p></noscript>
-    <div class="filter-chips">
-        <a class="filter-chip" href="/metrics">Система</a>
-        {% for department in departments %}<a class="filter-chip" href="/metrics?scope_type=department&amp;scope_id={{ department.id }}">{{ department.name }}</a>{% endfor %}
+    <div class="filter-chips" aria-label="Быстрый выбор области">
+        <a class="filter-chip" href="/metrics" {% if selected_scope_type.value == "system" %}aria-current="page"{% endif %}>Система</a>
+        {% for department in departments %}<a class="filter-chip" href="/metrics?scope_type=department&amp;scope_id={{ department.id }}" {% if selected_scope_id == department.id %}aria-current="page"{% endif %}>{{ department.name }}</a>{% endfor %}
     </div>
 </section>
 {% if snapshot %}
@@ -73,7 +73,7 @@
     <h2>Объём и избыточность</h2>
     <div class="table-wrapper"><table>
         <tbody>
-            <tr><th>Байты</th><td>{{ raw.total_bytes }}</td><th>ГБ / ТБ</th><td>{{ normalized_value(raw.total_gb, 6) }} / {{ normalized_value(raw.total_tb, 9) }}</td></tr>
+            <tr><th>Байты</th><td>{{ integer_value(raw.total_bytes) }}</td><th>ГБ / ТБ</th><td>{{ normalized_value(raw.total_gb, 6) }} / {{ normalized_value(raw.total_tb, 9) }}</td></tr>
             <tr><th>Средний размер</th><td>{{ raw.average_size_bytes | filesize }}</td><th>Абсолютный / относительный прирост</th><td>{{ raw.growth_absolute_bytes | filesize }} / {{ normalized_value(raw.growth_relative, 6) }}</td></tr>
             <tr><th>Объединённая избыточность</th><td>{{ raw.redundant_object_count }} объектов; {{ raw.redundant_bytes | filesize }}</td><th>Подтверждённые / ожидающие пары</th><td>{{ raw.confirmed_duplicate_pairs }} / {{ raw.detected_duplicate_pairs }}</td></tr>
             <tr><td>D: неосновные дубликаты</td><td>{{ raw.duplicate_object_count }}; {{ raw.duplicate_bytes | filesize }}; {{ normalized_value(raw.duplicate_object_share * 100, 1) }}%</td><td>O: не текущие версии</td><td>{{ raw.old_version_object_count }}; {{ raw.old_version_bytes | filesize }}; {{ normalized_value(raw.old_version_object_share * 100, 1) }}%</td></tr>
@@ -107,7 +107,7 @@
             <tr><th>Стоимость активных данных</th><td>{{ normalized_value(snapshot.metrics.economics.annual_cost_rub, 2) }} руб./год; {{ normalized_value(snapshot.metrics.economics.monthly_cost_rub, 2) }} руб./месяц</td></tr>
             <tr><th>Избыточная / тёмная часть</th><td>{{ normalized_value(snapshot.metrics.economics.redundant_annual_cost_rub, 2) }} / {{ normalized_value(snapshot.metrics.economics.dark_annual_cost_rub, 2) }} руб./год</td></tr>
             <tr><th>Энергия без PUE</th><td>{{ normalized_value(snapshot.metrics.energy.without_pue_kwh_month, 4) }} кВт·ч/месяц</td></tr>
-            <tr><th>Инфраструктурная добавка / итог</th><td>{{ normalized_value(snapshot.metrics.energy.pue_addition_kwh_month, 4) }} / {{ normalized_value(snapshot.metrics.energy.total_kwh_month, 4) }} кВт·ч/месяц; PUE {{ snapshot.metrics.energy.pue }}</td></tr>
+            <tr><th>Инфраструктурная добавка / итог</th><td>{{ normalized_value(snapshot.metrics.energy.pue_addition_kwh_month, 4) }} / {{ normalized_value(snapshot.metrics.energy.total_kwh_month, 4) }} кВт·ч/месяц; PUE {{ normalized_value(snapshot.metrics.energy.pue, 2) }}</td></tr>
         </tbody>
     </table></div>
 </section>
@@ -115,7 +115,7 @@
     <h2>Параметры снимка</h2>
     <div class="table-wrapper"><table>
         <thead><tr><th>Параметр</th><th>Значение</th><th>Единица</th></tr></thead>
-        <tbody>{% for definition in definitions %}<tr><td>{{ definition.label }}<br><code>{{ definition.key }}</code></td><td>{{ snapshot.parameters[definition.key] }}</td><td>{{ definition.unit }}</td></tr>{% endfor %}
+        <tbody>{% for definition in definitions %}<tr><td>{{ definition.label }}<br><code>{{ definition.key }}</code></td><td>{{ parameter_value(snapshot.parameters[definition.key]) }}</td><td>{{ definition.unit }}</td></tr>{% endfor %}
         <tr><td>Веса групп</td><td>объём 0,25; избыточность 0,25; актуальность 0,25; качество 0,25</td><td>фиксированные</td></tr></tbody>
     </table></div>
 </section>
@@ -126,7 +126,7 @@
     <h2>История снимков</h2>
     {% if history %}<div class="table-wrapper"><table>
         <thead><tr><th>Рассчитан</th><th>Начало периода</th><th>Объекты</th><th>Байты</th><th>T</th><th>E</th><th>Уровень</th></tr></thead>
-        <tbody>{% for item in history %}<tr><td>{{ item.calculated_at | datetime }}</td><td>{{ item.period_start | datetime }}</td><td>{{ item.metrics.raw.object_count }}</td><td>{{ item.metrics.raw.total_bytes }}</td><td>{{ normalized_value(item.metrics.integral.toxicity, 4) }}</td><td>{{ normalized_value(item.metrics.integral.eco_score, 4) }}</td><td>{{ item.metrics.integral.harrington_level or "Нет данных" }}</td></tr>{% endfor %}</tbody>
+        <tbody>{% for item in history %}<tr><td>{{ item.calculated_at | datetime }}</td><td>{{ item.period_start | datetime }}</td><td>{{ item.metrics.raw.object_count }}</td><td>{{ item.metrics.raw.total_bytes | filesize }}</td><td>{{ normalized_value(item.metrics.integral.toxicity, 4) }}</td><td>{{ normalized_value(item.metrics.integral.eco_score, 4) }}</td><td>{{ item.metrics.integral.harrington_level or "Нет данных" }}</td></tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty-state">История пуста.</p>{% endif %}
 </section>
 {% endblock %}

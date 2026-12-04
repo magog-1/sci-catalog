@@ -21,7 +21,7 @@
     </div>
     {% if current_user.role.value in ["steward", "admin"] %}<a class="button button-secondary" href="/metrics">Рассчитать новый снимок</a>{% endif %}
 </div>
-<div class="form-error" role="note">ΔT = T до − T после. Положительное значение означает улучшение. Эффекты отдельных рекомендаций не суммируются, потому что действия могут пересекаться.</div>
+<div class="form-hint" role="note">ΔT = T до − T после. Положительное значение означает улучшение. Эффекты отдельных рекомендаций не суммируются, потому что действия могут пересекаться.</div>
 <section class="panel">
     <form method="get" action="/recommendations" class="filters">
         <div class="field">

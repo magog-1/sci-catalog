@@ -36,7 +36,7 @@
 <section class="panel duplicate-card">
     <div class="panel-heading">
         <div>
-            <h2>{{ match_type_labels[link.match_type] }} · {{ "%.2f" | format(link.score * 100) }}%</h2>
+            <h2>{{ match_type_labels[link.match_type] }} · {{ normalized_value(link.score * 100, 2) }}%</h2>
             <span class="badge">{{ status_labels[link.status] }}</span>
         </div>
         <span class="muted">Обнаружено: {{ link.created_at | datetime }}</span>
