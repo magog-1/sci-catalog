@@ -80,6 +80,15 @@ class BackupSettings(BaseSettings):
     pg_restore_timeout_seconds: int = Field(default=300, ge=1, le=3600)
 
 
+class RetentionSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="RETENTION_", env_file=".env", extra="ignore"
+    )
+
+    auto_archive_enabled: bool = True
+    auto_archive_interval_seconds: float = Field(default=86400, ge=1)
+
+
 class ImportSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="IMPORT_", env_file=".env", extra="ignore"
@@ -105,6 +114,7 @@ class Settings(BaseSettings):
     elasticsearch: ElasticsearchSettings = Field(default_factory=ElasticsearchSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
     backup: BackupSettings = Field(default_factory=BackupSettings)
+    retention: RetentionSettings = Field(default_factory=RetentionSettings)
     imports: ImportSettings = Field(default_factory=ImportSettings)
 
 

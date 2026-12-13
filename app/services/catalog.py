@@ -380,12 +380,16 @@ def change_object_status(
     session: Session,
     *,
     data_object: DataObject,
-    actor: User,
+    actor: User | None,
     new_status: ObjectStatus,
     ip_address: str | None,
     recommendation_type: str | None = None,
+    automatic_retention: bool = False,
 ) -> None:
-    if actor.role not in {UserRole.STEWARD, UserRole.ADMIN}:
+    if actor is None:
+        if not automatic_retention:
+            raise ObjectPermissionError("У вас недостаточно прав для смены статуса.")
+    elif actor.role not in {UserRole.STEWARD, UserRole.ADMIN}:
         raise ObjectPermissionError("У вас недостаточно прав для смены статуса.")
     expected_status = (
         ObjectStatus.ACTIVE
@@ -403,7 +407,7 @@ def change_object_status(
     )
     record_audit(
         session,
-        user_id=actor.id,
+        user_id=actor.id if actor is not None else None,
         action=(
             "object.archived"
             if new_status == ObjectStatus.ARCHIVED
@@ -414,6 +418,7 @@ def change_object_status(
         details={
             "old_status": old_status.value,
             "new_status": new_status.value,
+            **({"automatic_retention": True} if automatic_retention else {}),
             **(
                 {"recommendation_type": recommendation_type}
                 if recommendation_type is not None
