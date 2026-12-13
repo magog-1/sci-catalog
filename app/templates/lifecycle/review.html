@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Рассмотрение запроса</h1>
+        <p>{{ lifecycle_request_type_labels[lifecycle_request.request_type] }} · <span class="badge">{{ lifecycle_request_status_labels[lifecycle_request.status] }}</span></p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel">
+    <h2><a href="/objects/{{ data_object.id }}">{{ data_object.title }}</a></h2>
+    <dl class="details-list">
+        <div><dt>Владелец и автор запроса</dt><dd>{{ lifecycle_request.requester.full_name }}</dd></div>
+        <div><dt>Создан</dt><dd>{{ lifecycle_request.created_at | datetime }}</dd></div>
+        <div><dt>Версия</dt><dd>v{{ data_object.version_number }}</dd></div>
+        <div><dt>Размер</dt><dd>{{ data_object.size_bytes | filesize }}</dd></div>
+        <div><dt>Срок хранения</dt><dd>{{ data_object.retention_until | date }}</dd></div>
+    </dl>
+    <h3>Обоснование владельца</h3>
+    <p class="preformatted breakable">{{ lifecycle_request.reason }}</p>
+</section>
+<section class="panel{% if lifecycle_request.request_type.value == 'delete' %} error-panel{% endif %}">
+    <h2>Одобрить запрос</h2>
+    {% if lifecycle_request.request_type.value == "archive" %}
+    <p>Объект будет архивирован. Файл, метаданные и история сохранятся; операцию можно отменить возвратом из архива.</p>
+    <form class="form-stack" method="post" action="/lifecycle/requests/{{ lifecycle_request.id }}/approve" data-confirm="Одобрить запрос и архивировать объект? Файл будет сохранён.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+            <label for="approve_comment">Комментарий reviewer</label>
+            <textarea id="approve_comment" name="review_comment" rows="3" maxlength="2000">{{ approve_comment }}</textarea>
+        </div>
+        <button class="button" type="submit">Одобрить архивирование</button>
+    </form>
+    {% else %}
+    <p><strong>Файл будет удалён из управляемого хранилища приложения.</strong> Метаданные, tombstone и история сохранятся.</p>
+    <p>Это действие не является заявлением о гарантированном физическом уничтожении всех следов данных на носителе.</p>
+    <form class="form-stack" method="post" action="/lifecycle/requests/{{ lifecycle_request.id }}/approve" data-confirm="Одобрить запрос и удалить файл? Метаданные и tombstone сохранятся.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+            <label for="delete_approve_comment">Комментарий reviewer</label>
+            <textarea id="delete_approve_comment" name="review_comment" rows="3" maxlength="2000">{{ approve_comment }}</textarea>
+        </div>
+        <div class="field">
+            <label for="confirmation_title">Введите точное название объекта *</label>
+            <input id="confirmation_title" name="confirmation_title" required autocomplete="off" maxlength="500" value="{{ confirmation_title }}">
+        </div>
+        <button class="button button-danger" type="submit">Одобрить удаление и оставить tombstone</button>
+    </form>
+    {% endif %}
+</section>
+<section class="panel">
+    <h2>Отклонить запрос</h2>
+    <p>Объект и файл останутся без изменений. Комментарий обязателен.</p>
+    <form class="form-stack" method="post" action="/lifecycle/requests/{{ lifecycle_request.id }}/reject">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+            <label for="reject_comment">Причина отклонения *</label>
+            <textarea id="reject_comment" name="review_comment" rows="4" required maxlength="2000">{{ reject_comment }}</textarea>
+        </div>
+        <div class="form-actions">
+            <button class="button button-secondary" type="submit">Отклонить запрос</button>
+            <a class="button button-secondary" href="/lifecycle#requests">Вернуться к очереди</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

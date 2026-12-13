@@ -85,15 +85,13 @@ def list_lifecycle_requests(
     )
 
 
-def create_lifecycle_request(
+def validate_lifecycle_request_creation(
     session: Session,
     *,
     data_object: DataObject,
     actor: User,
     request_type: str,
-    reason: str,
-    ip_address: str | None,
-) -> LifecycleRequest:
+) -> LifecycleRequestType:
     if actor.role != UserRole.OWNER:
         raise ObjectPermissionError("Запрос жизненного цикла создаёт только owner.")
     if data_object.owner_id != actor.id:
@@ -106,14 +104,31 @@ def create_lifecycle_request(
         parsed_type = LifecycleRequestType(request_type)
     except ValueError as exc:
         raise CatalogServiceError("Выберите допустимый тип запроса.") from exc
+    if get_pending_request_for_object(session, data_object.id) is not None:
+        raise ObjectStatusError("Для этого объекта уже есть запрос на рассмотрении.")
+    return parsed_type
+
+
+def create_lifecycle_request(
+    session: Session,
+    *,
+    data_object: DataObject,
+    actor: User,
+    request_type: str,
+    reason: str,
+    ip_address: str | None,
+) -> LifecycleRequest:
+    parsed_type = validate_lifecycle_request_creation(
+        session,
+        data_object=data_object,
+        actor=actor,
+        request_type=request_type,
+    )
     normalized_reason = reason.strip()
     if not 1 <= len(normalized_reason) <= LIFECYCLE_REQUEST_TEXT_MAX_LENGTH:
         raise CatalogServiceError(
             "Обоснование обязательно и не должно превышать 2000 символов."
         )
-    if get_pending_request_for_object(session, data_object.id) is not None:
-        raise ObjectStatusError("Для этого объекта уже есть запрос на рассмотрении.")
-
     lifecycle_request = LifecycleRequest(
         object_id=data_object.id,
         requested_by=actor.id,

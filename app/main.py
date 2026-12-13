@@ -21,6 +21,7 @@ from app.routes import (
     health,
     imports,
     lifecycle,
+    lifecycle_requests,
     lineage,
     metrics,
     objects,
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
     application.include_router(deletion.router)
     application.include_router(lineage.router)
     application.include_router(lifecycle.router)
+    application.include_router(lifecycle_requests.router)
     application.include_router(quality.router)
     application.include_router(duplicates.router)
     application.include_router(imports.router)

@@ -101,7 +101,7 @@ def test_dark_data_uses_access_fallback_and_strict_180_day_boundary(
     assert "более 180 дней" in response.text
 
 
-def test_expired_retention_only_adds_manual_list_entry(
+def test_expired_retention_is_listed_until_scheduler_archives_object(
     client: TestClient,
     session_factory: sessionmaker[Session],
     file_storage: FileStorage,
@@ -131,7 +131,8 @@ def test_expired_retention_only_adds_manual_list_entry(
     response = client.get("/lifecycle?tab=expired")
     assert response.status_code == 200
     assert "Истёкший срок" in response.text
-    assert "не вызывает автоматическую архивацию или удаление" in response.text
+    assert "Планировщик архивирует их автоматически" in response.text
+    assert "Автоматическое удаление не выполняется" in response.text
 
 
 def test_retention_permissions_csrf_audit_and_search_sync(

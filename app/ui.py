@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 from app.models.backup import BackupStatus, BackupType
 from app.models.data_object import ObjectStatus, ObjectType, SourceType
 from app.models.import_job import ImportJobStatus, ImportSourceType
+from app.models.lifecycle_request import LifecycleRequestStatus, LifecycleRequestType
 from app.models.user import UserRole
 from app.security import get_csrf_token
 from app.services.catalog import (
@@ -42,6 +43,11 @@ ACTION_LABELS = {
     "object.version_created": "Создание новой версии",
     "object.derived_created": "Создание производного объекта",
     "object.retention_updated": "Изменение срока хранения",
+    "retention.archive_run": "Проход архивирования по retention",
+    "lifecycle_request.created": "Создание запроса владельца",
+    "lifecycle_request.cancelled": "Отмена запроса владельца",
+    "lifecycle_request.approved": "Одобрение запроса владельца",
+    "lifecycle_request.rejected": "Отклонение запроса владельца",
     "object.deleted": "Подтверждённое удаление объекта",
     "object.enriched": "Обогащение объекта через OpenAlex",
     "quality.checked": "Проверка качества объекта",
@@ -75,6 +81,16 @@ BACKUP_STATUS_LABELS = {
     BackupStatus.FAILED: "Ошибка",
     BackupStatus.RESTORING: "Восстанавливается",
     BackupStatus.RESTORED: "Восстановлен",
+}
+LIFECYCLE_REQUEST_TYPE_LABELS = {
+    LifecycleRequestType.ARCHIVE: "Архивирование",
+    LifecycleRequestType.DELETE: "Удаление",
+}
+LIFECYCLE_REQUEST_STATUS_LABELS = {
+    LifecycleRequestStatus.PENDING: "На рассмотрении",
+    LifecycleRequestStatus.APPROVED: "Одобрен",
+    LifecycleRequestStatus.REJECTED: "Отклонён",
+    LifecycleRequestStatus.CANCELLED: "Отменён",
 }
 OBJECT_TYPE_LABELS = {
     ObjectType.PREPRINT: "Препринт",
@@ -157,6 +173,10 @@ templates.env.globals["role_labels"] = ROLE_LABELS
 templates.env.globals["action_labels"] = ACTION_LABELS
 templates.env.globals["backup_type_labels"] = BACKUP_TYPE_LABELS
 templates.env.globals["backup_status_labels"] = BACKUP_STATUS_LABELS
+templates.env.globals["lifecycle_request_type_labels"] = LIFECYCLE_REQUEST_TYPE_LABELS
+templates.env.globals["lifecycle_request_status_labels"] = (
+    LIFECYCLE_REQUEST_STATUS_LABELS
+)
 templates.env.globals["object_type_labels"] = OBJECT_TYPE_LABELS
 templates.env.globals["source_type_labels"] = SOURCE_TYPE_LABELS
 templates.env.globals["object_status_labels"] = OBJECT_STATUS_LABELS
