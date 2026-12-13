@@ -4,7 +4,7 @@
 <div class="page-heading">
     <div>
         <h1>Жизненный цикл данных</h1>
-        <p>Списки для ручных решений. Истёкший retention не вызывает автоматическую архивацию или удаление.</p>
+        <p>Истёкший retention приводит к обратимому архивированию. Автоматическое удаление не выполняется.</p>
     </div>
 </div>
 <nav class="tabs" aria-label="Категории жизненного цикла">
@@ -13,9 +13,25 @@
     <a href="/lifecycle?tab=archived" {% if selected_tab == "archived" %}aria-current="page"{% endif %}>Архив ({{ result.counts.archived }})</a>
     <a href="/lifecycle?tab=deleted" {% if selected_tab == "deleted" %}aria-current="page"{% endif %}>Удалённые ({{ result.counts.deleted }})</a>
 </nav>
+{% if current_user.role.value == "admin" %}
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Применение retention</h2>
+            <p>Сейчас кандидатов на архивирование: {{ result.counts.expired }}.</p>
+        </div>
+        <form method="post" action="/lifecycle/retention/apply" data-confirm="Архивировать все активные объекты с истёкшим retention? Файлы будут сохранены.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="submission_token" value="{{ retention_submission_token }}">
+            <button class="button button-secondary" type="submit">Применить правила retention сейчас</button>
+        </form>
+    </div>
+    <p>Планировщик также выполняет проход автоматически. Ручной запуск не удаляет объекты и показывает фактическое число архивирований и ошибок.</p>
+</section>
+{% endif %}
 <section class="panel">
     {% if selected_tab == "dark" %}<p>Активные объекты без обращений более 180 дней. Отсчёт идёт от последнего обращения, а при его отсутствии — от создания.</p>{% endif %}
-    {% if selected_tab == "expired" %}<p>Активные объекты, у которых <code>retention_until</code> меньше текущей даты. Выберите решение вручную в карточке объекта.</p>{% endif %}
+    {% if selected_tab == "expired" %}<p>Активные объекты, у которых <code>retention_until</code> меньше текущей даты. Планировщик архивирует их автоматически; admin может запустить проход вручную.</p>{% endif %}
     {% if selected_tab == "archived" %}<p>Файлы архивных объектов сохраняются. Просмотр и возврат из архива выполняются в карточке.</p>{% endif %}
     {% if selected_tab == "deleted" %}<p>Tombstone сохраняет метаданные и историю, но файл из управляемого хранилища приложения удалён. Скачивание и изменение недоступны.</p>{% endif %}
     {% if result.objects %}
@@ -38,4 +54,32 @@
         {% if result.page < total_pages %}<a class="button button-secondary" href="{{ request.url.include_query_params(page=result.page+1) }}">Вперёд</a>{% endif %}
     </nav>{% endif %}
 </section>
+{% if current_user.role.value != "auditor" %}
+<section class="panel" id="requests">
+    <h2>{{ "Мои запросы" if current_user.role.value == "owner" else "Запросы владельцев на рассмотрении" }}</h2>
+    {% if lifecycle_requests %}
+    <div class="table-wrapper"><table class="lifecycle-requests-table">
+        <thead><tr><th>Объект</th><th>Тип</th><th>Обоснование</th><th>Статус</th><th>Создан</th><th>Решение</th><th>Действие</th></tr></thead>
+        <tbody>{% for lifecycle_request in lifecycle_requests %}<tr id="request-{{ lifecycle_request.id }}">
+            <td class="object-title"><a href="/objects/{{ lifecycle_request.object_id }}">{{ lifecycle_request.data_object.title }}</a><small>{{ lifecycle_request.requester.full_name }}</small></td>
+            <td class="lifecycle-request-type">{{ lifecycle_request_type_labels[lifecycle_request.request_type] }}</td>
+            <td class="preformatted breakable">{{ lifecycle_request.reason }}</td>
+            <td><span class="badge">{{ lifecycle_request_status_labels[lifecycle_request.status] }}</span></td>
+            <td>{{ lifecycle_request.created_at | datetime }}</td>
+            <td>{% if lifecycle_request.reviewer %}{{ lifecycle_request.reviewer.full_name }}<br>{{ lifecycle_request.reviewed_at | datetime }}{% endif %}{% if lifecycle_request.review_comment %}<span class="preformatted breakable">{{ lifecycle_request.review_comment }}</span>{% elif not lifecycle_request.reviewer %}—{% endif %}</td>
+            <td class="lifecycle-request-action">
+                {% if current_user.role.value == "owner" and lifecycle_request.status.value == "pending" %}
+                <form method="post" action="/lifecycle/requests/{{ lifecycle_request.id }}/cancel">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="button button-secondary" type="submit">Отменить запрос</button>
+                </form>
+                {% elif current_user.role.value in ["steward", "admin"] %}
+                <a class="button button-secondary" href="/lifecycle/requests/{{ lifecycle_request.id }}">Рассмотреть</a>
+                {% else %}—{% endif %}
+            </td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">Запросов нет.</p>{% endif %}
+</section>
+{% endif %}
 {% endblock %}

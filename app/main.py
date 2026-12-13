@@ -1,5 +1,6 @@
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, status
@@ -8,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.config import AppSettings
+from app.config import AppSettings, get_settings
 from app.database import get_session_factory
 from app.logging_config import configure_logging
 from app.routes import (
@@ -20,6 +21,7 @@ from app.routes import (
     health,
     imports,
     lifecycle,
+    lifecycle_requests,
     lineage,
     metrics,
     objects,
@@ -34,6 +36,7 @@ from app.routes import (
 )
 from app.services.backups import has_active_operation
 from app.services.maintenance import maintenance_state
+from app.services.retention import RetentionScheduler, get_retention_runner
 from app.ui import render_template
 
 logger = logging.getLogger(__name__)
@@ -47,7 +50,23 @@ def wants_html(request: Request) -> bool:
 def create_app() -> FastAPI:
     settings = AppSettings()
     configure_logging(settings.log_level)
-    application = FastAPI(title=settings.name)
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        retention_settings = get_settings().retention
+        scheduler = RetentionScheduler(
+            enabled=retention_settings.auto_archive_enabled,
+            interval_seconds=retention_settings.auto_archive_interval_seconds,
+            run=get_retention_runner().run,
+        )
+        application.state.retention_scheduler = scheduler
+        scheduler.start()
+        try:
+            yield
+        finally:
+            scheduler.stop()
+
+    application = FastAPI(title=settings.name, lifespan=lifespan)
     application.add_middleware(
         SessionMiddleware,
         secret_key=settings.session_secret_key,
@@ -67,6 +86,7 @@ def create_app() -> FastAPI:
     application.include_router(deletion.router)
     application.include_router(lineage.router)
     application.include_router(lifecycle.router)
+    application.include_router(lifecycle_requests.router)
     application.include_router(quality.router)
     application.include_router(duplicates.router)
     application.include_router(imports.router)

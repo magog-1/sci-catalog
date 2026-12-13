@@ -163,12 +163,27 @@
         <div class="field">
             <label for="retention_until">Срок хранения (включительно)</label>
             <input id="retention_until" type="date" name="retention_until" value="{{ data_object.retention_until or '' }}">
-            <small>Оставьте пустым, чтобы убрать срок. Истечение срока только добавляет объект на вкладку «Retention истёк».</small>
+            <small>Оставьте пустым, чтобы убрать срок. После истечения срока объект будет обратимо архивирован планировщиком. Автоматическое удаление не выполняется.</small>
         </div>
         <button class="button button-secondary" type="submit">Сохранить retention</button>
     </form>
     {% endif %}
 </section>
+{% if current_user.role.value == "owner" and data_object.owner_id == current_user.id and data_object.status.value == "active" %}
+<section class="panel">
+    <h2>Запросы владельца</h2>
+    {% if pending_lifecycle_request %}
+    <p id="request-{{ pending_lifecycle_request.id }}">Запрос на {{ lifecycle_request_type_labels[pending_lifecycle_request.request_type] | lower }} находится на рассмотрении. Объект пока не изменён.</p>
+    <a class="button button-secondary" href="/lifecycle#request-{{ pending_lifecycle_request.id }}">Перейти к запросу</a>
+    {% else %}
+    <p>Действие выполнит steward или admin после рассмотрения обоснования.</p>
+    <div class="form-actions">
+        <a class="button button-secondary" href="/objects/{{ data_object.id }}/lifecycle-request?request_type=archive">Запросить архивирование</a>
+        <a class="button button-danger" href="/objects/{{ data_object.id }}/lifecycle-request?request_type=delete">Запросить удаление</a>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
 {% if can_change_object_status(current_user) and not is_deleted %}
 <section class="panel">
     <h2>Действия</h2>

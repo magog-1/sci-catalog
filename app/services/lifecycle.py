@@ -9,6 +9,7 @@ from app.models.data_object import DataObject, ObjectStatus
 from app.models.user import User, UserRole
 from app.services.audit import record_audit
 from app.services.catalog import CatalogServiceError, ObjectPermissionError
+from app.services.retention_rules import expired_retention_filters
 
 DARK_DAYS = 180
 LIFECYCLE_PAGE_SIZE = 25
@@ -44,10 +45,7 @@ def lifecycle_filters(tab: str, *, now: datetime) -> list[Any]:
             reference < now.astimezone(UTC) - timedelta(days=DARK_DAYS),
         ]
     if tab == "expired":
-        return [
-            DataObject.status == ObjectStatus.ACTIVE,
-            DataObject.retention_until < now.astimezone(UTC).date(),
-        ]
+        return expired_retention_filters(now.astimezone(UTC).date())
     if tab == "archived":
         return [DataObject.status == ObjectStatus.ARCHIVED]
     if tab == "deleted":

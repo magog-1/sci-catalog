@@ -35,6 +35,7 @@ from app.services.catalog import (
 )
 from app.services.duplicates import list_object_duplicate_links
 from app.services.governance import run_automatic_governance_analysis
+from app.services.lifecycle_requests import get_pending_request_for_object
 from app.services.lineage import object_lineage
 from app.services.quality import (
     can_check_quality,
@@ -503,6 +504,12 @@ def object_details(
             "quality_results": list_latest_object_results(session, data_object),
             "quality_history": list_object_quality_history(session, data_object),
             "duplicate_links": list_object_duplicate_links(session, data_object),
+            "pending_lifecycle_request": (
+                get_pending_request_for_object(session, data_object.id)
+                if user.role == UserRole.OWNER
+                and data_object.owner_id == user.id
+                else None
+            ),
             "can_check_quality": can_check_quality,
             **object_lineage(session, data_object),
         },

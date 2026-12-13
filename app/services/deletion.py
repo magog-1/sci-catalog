@@ -11,7 +11,7 @@ from app.services.catalog import (
     ObjectPermissionError,
     ObjectStatusError,
 )
-from app.services.storage import FileStorage
+from app.services.storage import FileStorage, QuarantinedFile
 
 
 def ensure_can_delete(actor: User) -> None:
@@ -65,7 +65,8 @@ def delete_object(
     actor: User,
     confirmation_title: str,
     ip_address: str | None,
-) -> None:
+    commit: bool = True,
+) -> QuarantinedFile | None:
     validate_object_deletion(session, data_object=data_object, actor=actor)
     if confirmation_title != data_object.title:
         raise CatalogServiceError(
@@ -95,11 +96,13 @@ def delete_object(
             },
             ip_address=ip_address,
         )
-        session.commit()
+        if commit:
+            session.commit()
     except Exception:
         session.rollback()
         if quarantined_file is not None:
             storage.restore(quarantined_file)
         raise
-    if quarantined_file is not None:
+    if commit and quarantined_file is not None:
         storage.delete(quarantined_file.quarantine_path)
+    return quarantined_file

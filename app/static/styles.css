@@ -196,6 +196,20 @@ th { color: #34495a; background: #f7f9fb; white-space: nowrap; }
 }
 
 .table-wrapper table { min-width: 760px; }
+.lifecycle-requests-table { min-width: 1100px; }
+.lifecycle-request-type { min-width: 9rem; }
+.lifecycle-request-action { min-width: 10.5rem; }
+.lifecycle-request-type, .lifecycle-request-action, .lifecycle-request-action .button {
+    overflow-wrap: normal;
+    white-space: nowrap;
+    word-break: normal;
+}
+.lifecycle-request-action .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 9rem;
+}
 
 .catalog-search { display: grid; gap: 1rem; }
 .search-query { max-width: 900px; }

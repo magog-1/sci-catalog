@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Запрос владельца</h1>
+        <p>Запрос отправляется на рассмотрение steward или admin.</p>
+    </div>
+</div>
+{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel">
+    <h2><a href="/objects/{{ data_object.id }}">{{ data_object.title }}</a></h2>
+    <dl class="details-list">
+        <div><dt>Владелец</dt><dd>{{ data_object.owner.full_name }}</dd></div>
+        <div><dt>Версия</dt><dd>v{{ data_object.version_number }}</dd></div>
+        <div><dt>Срок хранения</dt><dd>{{ data_object.retention_until | date }}</dd></div>
+    </dl>
+    <form class="form-stack" method="post" action="/objects/{{ data_object.id }}/lifecycle-request">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="request_type" value="{{ request_type.value }}">
+        <p><strong>Тип запроса:</strong> {{ lifecycle_request_type_labels[request_type] }}</p>
+        {% if request_type.value == "archive" %}
+        <p>После одобрения объект будет архивирован. Зашифрованный файл, метаданные и история сохранятся; объект можно будет вернуть из архива.</p>
+        {% else %}
+        <p>После одобрения и отдельного подтверждения reviewer файл будет удалён из управляемого хранилища приложения. Метаданные, tombstone и история сохранятся.</p>
+        {% endif %}
+        <div class="field">
+            <label for="reason">Обоснование *</label>
+            <textarea id="reason" name="reason" rows="6" required maxlength="2000">{{ reason }}</textarea>
+            <small>До 2000 символов. Отправка запроса сама по себе не изменяет объект.</small>
+        </div>
+        <div class="form-actions">
+            <button class="button{% if request_type.value == 'delete' %} button-danger{% endif %}" type="submit">Отправить на рассмотрение</button>
+            <a class="button button-secondary" href="/objects/{{ data_object.id }}">Отмена</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

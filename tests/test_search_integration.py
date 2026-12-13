@@ -16,6 +16,7 @@ from app.models.data_object import DataObject, ObjectStatus, ObjectType, SourceT
 from app.models.department import Department
 from app.models.user import User, UserRole
 from app.services.catalog import get_object
+from app.services.retention import RetentionArchiveRunner
 from app.services.search import (
     SearchParams,
     SearchService,
@@ -26,7 +27,13 @@ from app.services.search import (
 from app.services.search import service as search_service_module
 from app.services.storage import FileStorage
 from scripts.seed_catalog import seed_catalog
-from tests.helpers import catalog_references, create_user, get_csrf_token, login
+from tests.helpers import (
+    catalog_references,
+    create_catalog_object,
+    create_user,
+    get_csrf_token,
+    login,
+)
 from tests.import_doubles import FakeExternalClient, arxiv_entry, arxiv_feed
 from tests.test_catalog import create_object_response, object_form
 
@@ -194,6 +201,47 @@ def test_archive_changes_indexed_status(
         assert not find(search_backend, session, q="Архив")
         assert find(
             search_backend, session, q="Архив", object_status="archived"
+        )
+
+
+def test_real_retention_archive_updates_postgres_file_and_elasticsearch(
+    client: TestClient,
+    search_backend: SearchService,
+    session_factory: sessionmaker[Session],
+    file_storage: FileStorage,
+) -> None:
+    owner = create_user(session_factory, username="owner", role=UserRole.OWNER)
+    data_object = create_catalog_object(
+        session_factory,
+        file_storage,
+        owner,
+        title="Реальное retention-архивирование",
+        content=b"retention integration content",
+    )
+    with session_factory() as session:
+        with session.begin():
+            stored = session.get(DataObject, data_object.id)
+            stored.retention_until = date(2025, 1, 1)
+        search_backend.index_object(session.get(DataObject, data_object.id))
+        assert find(search_backend, session, q="retention-архивирование")
+
+    result = RetentionArchiveRunner(
+        session_factory=session_factory, search_service=search_backend
+    ).run(now=datetime(2025, 1, 2, tzinfo=UTC))
+
+    assert result.archived_count == 1
+    assert result.errors == ()
+    assert file_storage.load(
+        data_object.stored_path, data_object.encryption_nonce
+    ) == b"retention integration content"
+    with session_factory() as session:
+        assert session.get(DataObject, data_object.id).status == ObjectStatus.ARCHIVED
+        assert not find(search_backend, session, q="retention-архивирование")
+        assert find(
+            search_backend,
+            session,
+            q="retention-архивирование",
+            object_status="archived",
         )
 
 
