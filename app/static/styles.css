@@ -196,6 +196,8 @@ th { color: #34495a; background: #f7f9fb; white-space: nowrap; }
 }
 
 .table-wrapper table { min-width: 760px; }
+.lifecycle-request-type, .lifecycle-request-action { width: 1%; white-space: nowrap; }
+.lifecycle-request-action .button { white-space: nowrap; }
 
 .catalog-search { display: grid; gap: 1rem; }
 .search-query { max-width: 900px; }

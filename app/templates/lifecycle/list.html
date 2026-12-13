@@ -58,16 +58,16 @@
 <section class="panel" id="requests">
     <h2>{{ "Мои запросы" if current_user.role.value == "owner" else "Запросы владельцев на рассмотрении" }}</h2>
     {% if lifecycle_requests %}
-    <div class="table-wrapper"><table>
+    <div class="table-wrapper"><table class="lifecycle-requests-table">
         <thead><tr><th>Объект</th><th>Тип</th><th>Обоснование</th><th>Статус</th><th>Создан</th><th>Решение</th><th>Действие</th></tr></thead>
         <tbody>{% for lifecycle_request in lifecycle_requests %}<tr id="request-{{ lifecycle_request.id }}">
             <td class="object-title"><a href="/objects/{{ lifecycle_request.object_id }}">{{ lifecycle_request.data_object.title }}</a><small>{{ lifecycle_request.requester.full_name }}</small></td>
-            <td>{{ lifecycle_request_type_labels[lifecycle_request.request_type] }}</td>
+            <td class="lifecycle-request-type">{{ lifecycle_request_type_labels[lifecycle_request.request_type] }}</td>
             <td class="preformatted breakable">{{ lifecycle_request.reason }}</td>
             <td><span class="badge">{{ lifecycle_request_status_labels[lifecycle_request.status] }}</span></td>
             <td>{{ lifecycle_request.created_at | datetime }}</td>
             <td>{% if lifecycle_request.reviewer %}{{ lifecycle_request.reviewer.full_name }}<br>{{ lifecycle_request.reviewed_at | datetime }}{% endif %}{% if lifecycle_request.review_comment %}<span class="preformatted breakable">{{ lifecycle_request.review_comment }}</span>{% elif not lifecycle_request.reviewer %}—{% endif %}</td>
-            <td>
+            <td class="lifecycle-request-action">
                 {% if current_user.role.value == "owner" and lifecycle_request.status.value == "pending" %}
                 <form method="post" action="/lifecycle/requests/{{ lifecycle_request.id }}/cancel">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
